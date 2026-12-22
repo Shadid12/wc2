@@ -1,0 +1,4 @@
+# Local secrets written by `elevenlabs onboard`
+/.env
+/node_modules/
+.DS_Store

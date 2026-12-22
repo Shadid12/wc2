@@ -1,0 +1,252 @@
+// Everything that turns game state into pixels: sprite cache, terrain chunks,
+// fog, particles and the world renderer.
+const View = (() => {
+  const SS = 2, sprites = new Map(), icons = new Map(); let queue = [], theme = 'heath';
+  const big = d => d.cls === 'heavy' || d.cls === 'air' || d.cls === 'siege';
+  const grow = d => ['worker', 'melee', 'ranged', 'caster', 'bomb', 'scout'].includes(d.cls) ? 1.26 : d.cls === 'cav' ? 1.06 : d.cls === 'heavy' ? 1.1 : 1;
+  const W6 = [0, .87, .87, 0, -.87, -.87];
+  // Warrior frames: i idle, w march, k + move for blows, d + way of falling; the last character is the frame in base 36.
+  // Combos flow from one move into the next; against walls it mostly chops
+  const WF = { i: 30, w: 12, k: 16, d: 16 }, FALL_T = [1.3, 1.1], LIE = 7, b36 = n => n.toString(36);
+  const COMBO = [0, 1, 2, 3, 1, 2, 0, 3, 0, 2], COMBO_B = [0, 0, 1, 0, 2], moveOf = u => u.vsB ? COMBO_B[u.combo % 5] : COMBO[u.combo % 10];
+  // The simulation frees a fighter soon after the blow lands. Spread the follow-through over the whole
+  // cooldown instead, so the axe is drawn back under its own weight rather than freezing between blows.
+  function blowPhase(u) {
+    if (u.moving || u.combo === undefined) return -1; const cd = u.d.cd / (u.buffs.frenzy ? 1.5 : 1), T = Math.min(.62, u.d.cd * .8), e = cd - u.cd;
+    if (u.atk >= 0 && u.atk < .5) return u.atk; if (!u.landed || u.cd <= 0) return -1; const q = Math.max(0, Math.min(1, (e - T / 2) / Math.max(.1, cd * .97 - T / 2))); return q >= 1 ? -1 : .5 + .5 * Math.pow(q, .8);
+  }
+  function warriorFrame(u, time) {
+    const a = blowPhase(u); if (a >= 0) return 'k' + moveOf(u) + b36(Math.min(WF.k - 1, a * WF.k | 0));
+    if (u.moving) return 'w' + b36(Math.floor((u.anim / (Warrior.STRIDE * 4 * grow(u.d)) + u.id * .37) * WF.w) % WF.w);
+    return 'i' + b36(Math.floor((time / 4.2 + u.id * .37) * WF.i) % WF.i);
+  }
+  // Work contacts land at the simulation cycle boundary. The first stroke starts at rest.
+  const HF = [18, 14, 12], strides = 10, breaths = [0, 1, 2, 1, 0, 3, 4, 3];
+  const toolOf = u => { const t = u.order && u.order.t; return t === 'harvest' ? 0 : t === 'construct' || t === 'repair' ? 1 : 2; };
+  const strokeAt = u => u.work < (toolOf(u) === 0 ? .9 : .8) ? u.atk * .5 : (u.atk + .5) % 1;
+  function harvesterFrame(u, time, cargo) {
+    if (u.atk >= 0 && !u.moving) {
+      const tool = toolOf(u), phase = tool === 2 ? u.atk : strokeAt(u);
+      return 'h' + tool + Math.floor(phase * HF[tool]).toString(36);
+    }
+    if (u.moving) return 'w' + (Math.floor(u.anim / 28 * strides) % strides) + cargo;
+    return 'i' + breaths[Math.floor(time * 2.7 + u.id * 3) % breaths.length] + cargo;
+  }
+  function poseOf(f, d) {
+    if (f[0] === 'h') return { w: 0, tool: +f[1], a: parseInt(f[2], 36) / HF[f[1]], t: 0, carry: null };
+    if (d.moves) { const n = parseInt(f[f.length - 1], 36), t = n / WF[f[0]]; return f[0] === 'k' ? { act: 'blow', n: +f[1], t: (n + .5) / WF.k } : f[0] === 'd' ? { act: 'fall', n: +f[1], t: n / (WF.d - 1) } : { act: f[0] === 'w' ? 'walk' : 'idle', t }; }
+    const n = +f[1] || 0, carry = f[2] ? +f[2] : null;
+    if (d.tools) {
+      if (f[0] === 'i') return { w: 0, breath: [0, .65, 1, -.65, -1][n], carry };
+      const phase = n / strides;
+      return { w: 1 - 4 * Math.abs(phase - .5), lift: Math.sin(phase * 2 * Math.PI), carry };
+    }
+    return { w: f[0] === 'w' ? W6[n] : 0, a: f[0] === 'a' ? (n + .5) / 6 : -1, t: n / 6, carry };
+  }
+  const unitKey = (type, color, dir, female) => type + (female ? ':f' : '') + color + dir;
+  function unitSprite(type, color, dir, frame, female = false) {
+    const k = unitKey(type, color, dir, female) + frame; let s = sprites.get(k); if (s) return s; const d = U[type], g = grow(d), b = big(d) ? [-50, -70, 78, 40] : d.cls === 'cav' ? [-46, -64, 70, 40] : d.moves ? [-46, -56, 64, 46] : [-40, -52, 60, 38];
+    const m = new R3.Model(); M[type](m, { ...poseOf(frame, d), female }); const c = R3.render(m, { yaw: dir * Math.PI / 4, box: b, scale: SS * g, team: TEAM_COLORS[color], shadow: !d.air, crop: true }); s = { c: c.c, x: b[0] * g + c.px / SS, y: b[1] * g + c.py / SS, w: c.w / SS, h: c.h / SS }; sprites.set(k, s); return s;
+  }
+  function bldSprite(type, f, color, tier = 1) {
+    const k = 'b' + type + f + color + tier; let s = sprites.get(k); if (s) return s; const m = new R3.Model(), any = BM.any[type]; let size = B[type] ? B[type].size : tier; if (any) any(m, tier); else BM[f][type](m, tier); const h = size * 16, b = [-h - 14, -h - 64, h + 34, h + 10];
+    const c = R3.render(m, { box: b, scale: SS, team: TEAM_COLORS[color] || TEAM_COLORS[0] }); s = { c, x: b[0], y: b[1], w: b[2] - b[0], h: b[3] - b[1] }; sprites.set(k, s); return s;
+  }
+  function scenery(kind, v) { const k = kind + theme + v; let s = sprites.get(k); if (s) return s; const m = new R3.Model(); SCN[kind](m, theme, v); const b = [-22, -54, 40, 20]; s = { c: R3.render(m, { box: b, scale: SS }), x: b[0], y: b[1], w: 62, h: 74 }; sprites.set(k, s); return s; }
+  // Things a harvester sets out to split logs: block, growing wood pile, and the basket taken off their back
+  function prop(kind, v = 0, dir = 0) { const k = 'p' + kind + v + dir; let s = sprites.get(k); if (s) return s; const m = new R3.Model(); if (kind === 'block') choppingBlock(m, v); else if (kind === 'pile') woodPile(m, v); else backBasket(m, 0, 0, null); const g = 1.26, b = [-18, -34, 30, 18], c = R3.render(m, { yaw: dir * Math.PI / 4, box: b, scale: SS * g, crop: true }); s = { c: c.c, x: b[0] * g + c.px / SS, y: b[1] * g + c.py / SS, w: c.w / SS, h: c.h / SS }; sprites.set(k, s); return s; }
+  const blocks = new Map(), chips = [];
+  // Splitting happens beside the tree, on open ground turned toward the viewer, so the block is not lost under leaves
+  const openAt = (x, y) => x >= 0 && y >= 0 && x < G.n && y < G.n && G.terr[y * G.n + x] < 2;
+  function splitDir(u) { for (const d of [1, 3, 0, 4, 2]) { const a = d * Math.PI / 4, x = (u.x + Math.cos(a) * 24) / TILE | 0, y = (u.y + Math.sin(a) * 24) / TILE | 0; if (openAt(x, y) && openAt(x, y + 1) && !G.blds.some(b => x >= b.tx && y >= b.ty && x < b.tx + b.size && y < b.ty + b.size)) return d; } return u.dir; }
+  const blockAt = u => { const a = splitDir(u) * Math.PI / 4; return [u.x + Math.cos(a) * 20, u.y + Math.sin(a) * 20]; };
+  function setOut(u) { const [x, y] = blockAt(u), dir = splitDir(u), a = dir * Math.PI / 4; blocks.set(u.id, { x, y, ux: u.x, uy: u.y, ca: Math.cos(a), sa: Math.sin(a), dir, ph: strokeAt(u), n: Math.max(0, Math.min(3, ((u.work || 0) - .45) / .9 | 0)), t: 0 }); }
+  function putBlocks(L, on) {
+    for (const [id, q] of blocks) { if (!on(q.x, q.y)) continue; let ph = q.ph; if (q.t > .05) ph = ph > .38 ? Math.min(.99, Math.max(ph, .5) + q.t / .9) : 0; const st = ph < .5 ? 0 : ph < .57 ? 1 : ph < .66 ? 2 : ph < .77 ? 3 : 4, al = Math.min(1, (2 - q.t) / .8); L.push({ s: prop('block', st, q.dir), x: q.x, y: q.y, k: q.y, al });
+      if (q.t < .05) { const px = q.ux + q.ca * 12 - q.sa * 25, py = q.uy + q.sa * 12 + q.ca * 25, bx = q.ux - q.ca * 5 + q.sa * 21, by = q.uy - q.sa * 5 - q.ca * 21; if (q.n) L.push({ s: prop('pile', q.n), x: px, y: py, k: py }); L.push({ s: prop('basket'), x: bx, y: by, k: by }); } }
+  }
+  function splinter(x, y) { for (let i = 0; i < 9 && chips.length < 260; i++) { const a = Math.random() * 6.28, v = 24 + Math.random() * 46; chips.push({ x, y, z: 11 + Math.random() * 5, vx: Math.cos(a) * v, vy: Math.sin(a) * v * .8, vz: 40 + Math.random() * 70, a: Math.random() * 6.28, w: (Math.random() - .5) * 22, l: 1.1 + Math.random() * 2, h: .45 + Math.random() * .5, t: 0, c: ['#e9c891', '#d3a466', '#8a5e3a'][Math.random() * 3 | 0] }); } }
+  function stepChips(dt) { for (const [id, q] of blocks) if ((q.t += dt) > 2) blocks.delete(id); for (let i = chips.length; i--;) { const p = chips[i]; p.t += dt; if (p.t > 5) { chips[i] = chips[chips.length - 1]; chips.pop(); continue; } if (p.z <= 0 && p.vz <= 0) continue; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.vz -= 330 * dt; p.a += p.w * dt; if (p.z <= 0) { p.z = 0; if (p.vz < -60) { p.vz *= -.28; p.vx *= .4; p.vy *= .4; p.w *= .4; } else p.vz = 0; } } }
+  function drawChips(c, air) { for (const p of chips) { if (p.z > 0 !== air) continue; c.globalAlpha = Math.min(1, (5 - p.t) / 1.2); c.save(); c.translate(p.x, p.y - p.z * .75); c.rotate(p.a); c.fillStyle = 'rgba(40,26,16,.55)'; c.fillRect(-p.l - .35, -p.h - .35, p.l * 2 + .7, p.h * 2 + .7); c.fillStyle = p.c; c.fillRect(-p.l, -p.h, p.l * 2, p.h * 2); c.restore(); } c.globalAlpha = 1; }
+  // Close-up portrait used for buttons and the info panel
+  function icon(kind, id, f, color, tier = 1, female = false) {
+    const k = kind + id + f + color + tier + (female ? ':f' : ''); if (icons.has(k)) return icons.get(k);
+    const m = new R3.Model(); let o;
+    if (kind === 'u') {
+      M[id](m, { w: 0, a: -1, t: .2, carry: null, female });
+      const c = U[id].cls, r = big(U[id]) ? 27 : c === 'cav' ? 25 : c === 'scout' || c === 'bomb' ? 14 : 15;
+      const y = big(U[id]) ? -14 : c === 'cav' ? -20 : c === 'scout' || c === 'bomb' ? -10 : -14;
+      o = U[id].tools ? { portrait: true, yaw: 1.19, box: [-9, -29, 11, -9] } : U[id].moves ? { portrait: true, yaw: 1.12, box: [-12, -35, 14, -9] } : { yaw: .75, box: [-r + 1, y - r, r + 1, y + r] };
+    } else { (BM.any[id] || BM[f][id])(m, tier); const h = B[id].size * 16 + 8, up = id === 'tower' ? 18 : id === 'hall' ? 30 : 14; o = { box: [-h, -h - up, h + 2, h - up + 2] }; }
+    o.scale = 88 / (o.box[2] - o.box[0]); o.team = TEAM_COLORS[color] || TEAM_COLORS[0]; o.shadow = false; o.canvas = true; const url = R3.render(m, o).toDataURL(); icons.set(k, url); return url;
+  }
+  function prewarm(g) { // most needed sprites first; the rest trickle in while you play
+    const must = Fire.prep(), later = []; const seen = new Set();
+    for (const p of g.players) { const key = p.f + p.color; if (seen.has(key)) continue; seen.add(key); const F = FACTIONS[p.f]; for (const b of Object.keys(BM[p.f])) must.push(() => bldSprite(b, p.f, p.color)); later.push(() => bldSprite('hall', p.f, p.color, 2), () => bldSprite('hall', p.f, p.color, 3)); for (const s of [2, 3, 4]) must.push(() => bldSprite(F.grows ? 'sprout' : 'site', p.f, p.color, s));
+      F.units.concat(p.f === 'gloam' ? ['thrall'] : []).forEach((id, i) => {
+        const d = U[id], walk = Array.from({ length: d.moves ? WF.w : d.tools ? strides : 6 }, (_, n) => 'w' + b36(n));
+        const strikes = d.tools ? HF.flatMap((n, t) => Array.from({ length: n }, (_, q) => 'h' + t + q.toString(36)))
+          : d.moves ? [...Array.from({ length: d.moves * WF.k }, (_, q) => 'k' + (q / WF.k | 0) + b36(q % WF.k)), ...Array.from({ length: 2 * WF.d }, (_, q) => 'd' + (q / WF.d | 0) + b36(q % WF.d))] : ['a0', 'a1', 'a2', 'a3', 'a4', 'a5'];
+        const extra = d.tools ? ['i1', 'i2', 'i3', 'i4', ...[0, 1, 2].flatMap(c => walk.map(w => w + c))] : d.moves ? Array.from({ length: WF.i - 1 }, (_, n) => 'i' + b36(n + 1)) : [];
+        for (const fr of ['i0', ...walk, ...extra, ...strikes]) for (let dir = 0; dir < 8; dir++) {
+          const jobs = i === 0 && (fr === 'i0' || walk.includes(fr)) ? must : later;
+          jobs.push(() => unitSprite(id, p.color, dir, fr));
+          if (d.tools) jobs.push(() => unitSprite(id, p.color, dir, fr, true));
+        }
+      });
+      if (p.i === 0) { for (const id of F.units) later.unshift(() => icon('u', id, p.f, p.color)); for (const b of BUILD_MENU) later.unshift(() => icon('b', b, p.f, p.color)); } }
+    for (let v = 0; v < 6; v++) must.push(() => scenery('tree', v), () => scenery('rock', v)); must.push(() => scenery('stump', 0), () => bldSprite('mine', '', 0), () => bldSprite('vent', '', 0)); for (let d = 0; d < 8; d++) for (let q = 0; q < 5; q++) later.unshift(() => prop('block', q, d)); for (let q = 1; q < 4; q++) later.unshift(() => prop('pile', q)); must.push(() => prop('basket')); queue = later; return must;
+  }
+  let busy = false; // skip background work on frames that already had to draw something new
+  let rested = 0; // and leave a gap between sprites so the frame rate stays up
+  function trickle(ms) { if (busy) { busy = false; return; } const t = performance.now(); if (t < rested) return; while (queue.length && performance.now() - t < ms) queue.shift()(); rested = performance.now() + 26; }
+
+  // ---------- terrain
+  const NS = 256; let N1, N2;
+  function makeNoise(seed) { const R = rng(seed), out = new Float32Array(NS * NS); let amp = .5; for (const c of [8, 16, 32, 64, 128]) { const l = Float32Array.from({ length: c * c }, R); for (let y = 0; y < NS; y++) for (let x = 0; x < NS; x++) { const X = x * c / NS, Y = y * c / NS, xi = X | 0, yi = Y | 0; let a = X - xi, b = Y - yi; a = a * a * (3 - 2 * a); b = b * b * (3 - 2 * b); const x1 = (xi + 1) % c, y1 = (yi + 1) % c; out[y * NS + x] += amp * ((l[yi * c + xi] * (1 - a) + l[yi * c + x1] * a) * (1 - b) + (l[y1 * c + xi] * (1 - a) + l[y1 * c + x1] * a) * b); } amp *= .5; } return out; }
+  const CT = 8, CPX = CT * TILE * SS; let chunks = new Map(), masks = null, G = null, fogC, fogX, fogI, fogA, vis, expl, mini, miniX, stamp = 0;
+  const hx = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+  function init(g, th) {
+    G = g; theme = th; N1 = N1 || makeNoise(5); N2 = N2 || makeNoise(91); chunks = new Map(); const n = g.n, N = n * n; masks = { w: new Float32Array(N), d: new Float32Array(N), f: new Float32Array(N), r: new Float32Array(N) };
+    for (let i = 0; i < N; i++) { const t = g.terr[i]; masks.w[i] = +(t === 2); masks.d[i] = +(t === 1); masks.r[i] = +(t === 3); masks.f[i] = +(t === 4); }
+    vis = new Uint8Array(N); expl = new Uint8Array(N); fogA = new Float32Array(N).fill(255); fogC = document.createElement('canvas'); fogC.width = fogC.height = n; fogX = fogC.getContext('2d'); fogI = fogX.createImageData(n, n); for (let i = 0; i < N; i++) { fogI.data[i * 4] = 17; fogI.data[i * 4 + 1] = 13; fogI.data[i * 4 + 2] = 22; }
+    mini = document.createElement('canvas'); mini.width = mini.height = n; miniX = mini.getContext('2d'); miniTerrain(); parts.length = 0; corpses.length = 0; stains.length = 0; fx.length = 0; ruins.length = 0; Fire.reset(); blocks.clear(); chips.length = sparks.length = 0; stumps.clear();
+  }
+  function miniTerrain() { const T = THEMES[theme], c = [T.grass[0], T.dirt[0], T.water[0], T.rock[1], T.leaf[1]].map(hx), im = miniX.createImageData(G.n, G.n); for (let i = 0; i < G.n * G.n; i++) { const q = c[G.terr[i]], f = .86 + .2 * N2[(i * 7) % (NS * NS)]; im.data.set([q[0] * f, q[1] * f, q[2] * f, 255], i * 4); } miniX.putImageData(im, 0, 0); G.mapDirty = false; }
+  function makeChunk(cx, cy) {
+    const im = new ImageData(CPX, CPX), d = im.data, n = G.n, T = THEMES[theme], g0 = hx(T.grass[0]), g1 = hx(T.grass[1]), d0 = hx(T.dirt[0]), d1 = hx(T.dirt[1]), w0 = hx(T.water[0]), w1 = hx(T.water[1]), sh = hx(T.shore), rk = hx(T.rock[1]), lf = hx(T.trunk); const { w, d: dm, f, r } = masks;
+    for (let py = 0; py < CPX; py++) for (let px = 0; px < CPX; px++) {
+      const X = cx * CT * TILE + px / SS, Y = cy * CT * TILE + py / SS, gx = Math.floor(X * SS), gy = Math.floor(Y * SS), a1 = N1[((gy >> 1) & 255) * NS + ((gx >> 1) & 255)], a2 = N2[((gy >> 1) + 90 & 255) * NS + ((gx >> 1) + 37 & 255)], hi = N2[(gy * 3 & 255) * NS + (gx * 3 & 255)], lo = N1[((gy >> 3) & 255) * NS + ((gx >> 3) & 255)];
+      const u = Math.max(0, Math.min(n - 1.001, (X + (a1 - .48) * 34) / TILE - .5)), v = Math.max(0, Math.min(n - 1.001, (Y + (a2 - .48) * 34) / TILE - .5)), xi = u | 0, yi = v | 0, fa = u - xi, fb = v - yi, i = yi * n + xi, k0 = (1 - fa) * (1 - fb), k1 = fa * (1 - fb), k2 = (1 - fa) * fb, k3 = fa * fb;
+      const mw = w[i] * k0 + w[i + 1] * k1 + w[i + n] * k2 + w[i + n + 1] * k3, md = dm[i] * k0 + dm[i + 1] * k1 + dm[i + n] * k2 + dm[i + n + 1] * k3, mr = r[i] * k0 + r[i + 1] * k1 + r[i + n] * k2 + r[i + n + 1] * k3, mf = f[i] * k0 + f[i + 1] * k1 + f[i + n] * k2 + f[i + n + 1] * k3;
+      let R, Gc, Bc; const t = Math.max(0, Math.min(1, lo * 1.7 - .35)), gr = .84 + hi * .34;
+      R = (g0[0] * (1 - t) + g1[0] * t) * gr; Gc = (g0[1] * (1 - t) + g1[1] * t) * gr; Bc = (g0[2] * (1 - t) + g1[2] * t) * gr;
+      const mix = (c, q, s) => { R += (c[0] * s - R) * q; Gc += (c[1] * s - Gc) * q; Bc += (c[2] * s - Bc) * q; }; const st = (e0, e1, z) => { z = (z - e0) / (e1 - e0); z = z < 0 ? 0 : z > 1 ? 1 : z; return z * z * (3 - 2 * z); };
+      const dd = st(.36, .62, md + (hi - .5) * .35); if (dd) mix(a1 > .5 ? d0 : d1, dd, .82 + hi * .36); if (mf > .1) mix(lf, st(.2, .8, mf + (hi - .5) * .4) * .5, .7 + hi * .4); if (mr > .1) mix(rk, st(.3, .6, mr + (hi - .5) * .3), .72 + hi * .5);
+      if (mw > .26) { const s = st(.28, .4, mw + (hi - .5) * .1); mix(sh, s, .82 + hi * .3); const q = st(.46, .5, mw); if (q) { const dp = st(.5, .95, mw); const wv = .92 + .16 * a2; mix([w0[0] * (1 - dp) + w1[0] * dp, w0[1] * (1 - dp) + w1[1] * dp, w0[2] * (1 - dp) + w1[2] * dp], q, wv); if (mw < .56) mix([235, 240, 230], .5 * (1 - Math.abs(mw - .51) / .05) * (hi > .42 ? 1 : .3), 1); } }
+      else if (md < .3 && mf < .3 && mr < .2) { const h = (Math.imul(gx >> 1, 73856093) ^ Math.imul(gy >> 1, 19349663)) >>> 0; if (h % 997 === 0) mix(theme === 'frost' ? [240, 250, 255] : h & 1024 ? [240, 226, 170] : [226, 150, 150], .85, 1); }
+      const o = (py * CPX + px) * 4; d[o] = R; d[o + 1] = Gc; d[o + 2] = Bc; d[o + 3] = 255;
+    }
+    return R3.bitmap(im);
+  }
+  function chunk(cx, cy, budget) { const k = cy * 100 + cx; let c = chunks.get(k); if (c) { c.u = stamp; return c.c; } if (budget.n <= 0) return null; budget.n--; if (chunks.size > 90) { let o = null, ok; for (const [kk, q] of chunks) if (!o || q.u < o.u) { o = q; ok = kk; } chunks.delete(ok); } c = { c: makeChunk(cx, cy), u: stamp }; chunks.set(k, c); return c.c; }
+
+  // ---------- fog
+  function sight(me, reveal) {
+    const n = G.n; if (reveal) { vis.fill(1); expl.fill(1); } else { vis.fill(0); const see = (cx, cy, r) => { const r2 = (r + .4) * (r + .4); for (let y = Math.max(0, Math.ceil(cy - r)); y <= Math.min(n - 1, cy + r); y++) for (let x = Math.max(0, Math.ceil(cx - r)); x <= Math.min(n - 1, cx + r); x++) if ((x - cx) ** 2 + (y - cy) ** 2 <= r2) { const i = y * n + x; vis[i] = 1; expl[i] = 1; } }; for (const u of G.units) if (u.owner === me && !u.hidden) see(u.tx, u.ty, u.d.sight); for (const b of G.blds) if (b.owner === me) see(b.tx + b.size / 2 - .5, b.ty + b.size / 2 - .5, b.done ? b.d.sight : 3); for (const f of fx) if (f.see) see(f.x / TILE, f.y / TILE, f.see); }
+    for (const b of G.blds) if (!b.seen || b.owner !== me) { b.vis = false; for (let y = 0; y < b.size && !b.vis; y++) for (let x = 0; x < b.size; x++) if (vis[(b.ty + y) * n + b.tx + x]) { b.vis = b.seen = true; break; } }
+  }
+  function fogStep(dt) { const n = G.n * G.n, k = Math.min(1, dt * 6); for (let i = 0; i < n; i++) { const t = vis[i] ? 0 : expl[i] ? 112 : 255; fogA[i] += (t - fogA[i]) * k; fogI.data[i * 4 + 3] = fogA[i]; } fogX.putImageData(fogI, 0, 0); }
+  const seesU = (u, me) => u.owner === me || vis[u.ty * G.n + u.tx]; const seesB = (b, me) => b.owner === me || b.seen;
+
+  // ---------- effects
+  const parts = [], corpses = [], stains = [], fx = [], stumps = new Set();
+  const puff = (x, y, z, n, col, sp, life, size, up = 30, grav = 60) => { if (parts.length > 700) return; for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, s = Math.random() * sp; parts.push({ x, y, z, vx: Math.cos(a) * s, vy: Math.sin(a) * s * .7, vz: up * (.4 + Math.random()), l: life * (.6 + Math.random() * .7), t: 0, c: Array.isArray(col) ? col[Math.random() * col.length | 0] : col, s: size * (.6 + Math.random() * .8), g: grav }); } };
+  function event(e) {
+    const x = e.x, y = e.y; switch (e.type) {
+      case 'hit': puff(x, y, 14, e.heavy ? 8 : 4, ['#fff1c4', '#e8c27a'], 60, .25, 1.8); break; case 'tick': puff(x, y, 12, 3, '#efe2c0', 40, .22, 1.5); break;
+      case 'chop': { const w = e.u && G.get(e.u); if (w && w.d.tools) { splinter(...blockAt(w)); break; } } puff(x, y, 12, 3, ['#b98a55', '#7a5a38'], 34, .45, 1.8); break; case 'fell': stumps.add(e.i); puff(x, y, 20, 16, THEMES[theme].leaf, 50, .8, 3); break;
+      case 'boom': fx.push({ k: 'ring', x, y, t: 0, l: .35, r: 44, c: '255,214,140' }); puff(x, y, 8, 18, ['#ffb14a', '#ff7a2e', '#fff0b8'], 110, .4, 3.4, 60, 90); puff(x, y, 10, 10, ['#5a5452', '#3c3738'], 40, 1, 5, 34, -6); stains.push({ x, y, r: 22, c: '30,22,20', t: 0 }); break;
+      case 'splat': case 'burst': fx.push({ k: 'ring', x, y, t: 0, l: .4, r: 56, c: '200,226,90' }); puff(x, y, 10, 24, ['#b4d43c', '#dcec7a', '#7d9a2c'], 110, .6, 3.4, 60, 100); stains.push({ x, y, r: 26, c: '92,112,30', t: 0 }); break;
+      case 'die': { if (!vis[(y / TILE | 0) * G.n + (x / TILE | 0)]) break; if (U[e.unit].moves) { const n = Math.random() < .5 ? 1 : 0; corpses.push({ n, key: unitKey(e.unit, G.players[e.owner].color, e.dir), type: e.unit, color: G.players[e.owner].color, dir: e.dir, x, y, t: 0, life: LIE }); puff(x, y, 18, 5, ['#fff1c4', '#c99a3c'], 60, .3, 1.6); stains.push({ x: x + Math.cos(e.dir * Math.PI / 4) * (n ? -10 : 12), y: y + Math.sin(e.dir * Math.PI / 4) * (n ? -10 : 12), r: 15, c: '88,30,26', t: -FALL_T[n] * .8 }); break; }
+        corpses.push({ s: unitSprite(e.unit, G.players[e.owner].color, e.dir, 'i0', e.female), x, y, t: 0, life: 2.6, air: e.air }); puff(x, y, 12, 8, G.players[e.owner].f === 'gloam' ? ['#6f8a3a', '#8b5a3a', '#d8c9a3'] : ['#c99a3c', '#7a2f28', '#e6d9b8'], 50, .6, 2.2); if (!e.air) stains.push({ x, y, r: 11, c: G.players[e.owner].f === 'gloam' ? '62,72,24' : '88,30,26', t: 0 }); break; }
+      case 'collapse': puff(x, y, 14, 46, ['#8d8276', '#b0a392', '#5a5350'], e.size * 34, 1.1, 6, 46, 30); if (e.owner !== undefined) { ruins.push({ x, y, size: e.size, seed: (x * 7 + y) | 0, t: 0, l: 7 + e.size * 2 }); if (vis[(y / TILE | 0) * G.n + (x / TILE | 0)]) Fire.blast(x, y, e.size); puff(x, y, 20, 7 * e.size, ['#4a3a30', '#6f5a48', '#2b2220'], e.size * 46, 1.2, 3, 130, 220); fx.push({ k: 'ring', x, y, t: 0, l: .5, r: e.size * 26, c: '255,180,90' }); } stains.push({ x, y, r: e.size * 18, c: '34,26,22', t: 0 }); break;
+      case 'place': puff(x, y, 2, 16, '#b49b74', 60, .6, 4, 16); break;
+      case 'spell': { const c = { mend: ['#ffe9a3', '255,233,163'], aegis: ['#9fe6ff', '150,225,255'], flare: ['#fff3c0', '255,240,170'], frenzy: ['#ff7a5c', '255,110,80'], rot: ['#a9c23c', '160,190,60'], raise: ['#e36bd0', '227,107,208'] }[e.s]; fx.push({ k: 'ring', x, y, t: 0, l: e.r > 1 ? .6 : .45, r: Math.max(20, e.r * TILE), c: c[1], see: e.s === 'flare' ? 5 : 0 }); puff(x, y, 6, e.r > 1 ? 40 : 12, c[0], Math.max(24, e.r * 50), .8, 2.4, 50, 10); break; }
+      case 'shot': if (e.kind === 'shell') { puff(x, y, 26, 8, ['#d9d2c6', '#9a928a'], 30, .7, 4, 30, -10); } break;
+    }
+  }
+  // Dust when a falling warrior's body and then the loose axe reach the ground
+  function landing(co) {
+    const F = Warrior.FALLS[co.n], q = co.t / FALL_T[co.n], a = co.dir * Math.PI / 4, ca = Math.cos(a), sa = Math.sin(a), at = (f, s) => [co.x + (f * ca - s * sa) * 1.26, co.y + (f * sa + s * ca) * 1.26], dust = ['#b49b74', '#8d7a5c', '#cdb891'];
+    if (!co.thud && q >= F.thud) { co.thud = 1; for (const f of co.n ? [-4, -14, -20] : [4, 12, 20]) puff(...at(f, 0), 1, 6, dust, 46, .55, 3, 14, 6); }
+    if (!co.clang && q >= F.clang) { co.clang = 1; const p = at(co.n ? -12 : 14, co.n ? 24 : 18); puff(...p, 2, 4, '#fff1c4', 60, .22, 1.2); puff(...p, 1, 4, dust, 30, .4, 2.2, 10, 6); }
+  }
+  // Frames are drawn on demand within a small budget; until one is ready the nearest finished pose stands in
+  function warriorSprite(type, color, dir, f, draw) {
+    const key = unitKey(type, color, dir); let s = sprites.get(key + f); if (s) return s; if (draw) return unitSprite(type, color, dir, f); const h = f.slice(0, -1), n = parseInt(f[f.length - 1], 36);
+    for (let q = 1; q < WF[f[0]]; q++) { s = sprites.get(key + h + b36(Math.max(0, n - q))) || (f[0] !== 'k' && sprites.get(key + h + b36(Math.min(WF[f[0]] - 1, n + q)))); if (s) return s; }
+    return sprites.get(key + 'i0') || unitSprite(type, color, dir, 'i0');
+  }
+  function stepFx(dt) { Fire.step(dt); stepChips(dt); for (let i = sparks.length; i--;) { const p = sparks[i]; if ((p.t += dt) > p.l) { sparks.splice(i, 1); continue; } p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 260 * dt; } for (let i = parts.length; i--;) { const p = parts[i]; p.t += dt; if (p.t > p.l) { parts[i] = parts[parts.length - 1]; parts.pop(); continue; } p.x += p.vx * dt; p.y += p.vy * dt; p.z = Math.max(0, p.z + p.vz * dt); p.vz -= p.g * dt; } for (const a of [corpses, stains, fx, ruins]) { for (const o of a) o.t += dt; } for (let i = ruins.length; i--;) if (ruins[i].t > ruins[i].l) ruins.splice(i, 1); for (let i = corpses.length; i--;) { const co = corpses[i]; if (co.type) landing(co); if (co.t > co.life) corpses.splice(i, 1); } while (stains[0] && (stains[0].t > 40 || stains.length > 120)) stains.shift(); for (let i = fx.length; i--;) if (fx[i].t > (fx[i].see ? 4 : fx[i].l)) fx.splice(i, 1); }
+
+  // ---------- axe trail: samples the same skeleton as the sprite, so the streak follows the real blade
+  const sparks = [];
+  function trail(c, u, x, y) {
+    const mv = moveOf(u), ph = Math.min(1, ((blowPhase(u) * WF.k | 0) + .5) / WF.k), g = grow(u.d), a = u.dir * Math.PI / 4, ca = Math.cos(a), sa = Math.sin(a), pr = p => [x + (p[0] * ca - p[1] * sa) * g, y + (p[0] * sa + p[1] * ca) * g - p[2] * .75 * g];
+    const at = t => Warrior.solve(Warrior.pose('blow', t, mv)), bash = Warrior.MOVES[mv].bash;
+    if (ph >= .5 && u.sparked !== u.combo) { // contact: sparks fly on along the swing, dust jumps from the planted boot
+      u.sparked = u.combo; const S = at(.5), p = bash ? S.shield.p : Warrior.axeAt(S, 10, 8), q0 = pr(bash ? [p[0] - 6, p[1], p[2]] : Warrior.axeAt(at(.45), 10, 8)), q = pr(p), n = Math.hypot(q[0] - q0[0], q[1] - q0[1]) || 1;
+      for (let i = 0; i < 9 && sparks.length < 200; i++) { const v = 70 + Math.random() * 130, w = Math.atan2(q[1] - q0[1], q[0] - q0[0]) + (Math.random() - .5) * 2.2; sparks.push({ x: q[0], y: q[1], vx: Math.cos(w) * v, vy: Math.sin(w) * v - 30, t: 0, l: .14 + Math.random() * .2 }); }
+      const f = S.legs[mv === 2 ? 0 : 1].ankle, [fx, fy] = pr([f[0] + 3, f[1], 0]); puff(fx, fy, 1, 5, ['#b49b74', '#cdb891'], 34, .4, 2, 10, 8);
+    }
+    if (bash) { const q = (ph - .47) / .16; if (q < 0 || q > 1) return; const S = at(ph), p = S.shield.p, f = S.shield.R, s = pr([p[0] + f[0] * 3, p[1] + f[3] * 3, p[2]]); c.strokeStyle = `rgba(255,240,190,${.9 * (1 - q)})`; c.lineWidth = 2.6 * (1 - q) + .6; c.beginPath(); for (let i = -3; i <= 3; i++) { const an = a + i * .42, r0 = 7 + q * 7, r1 = 11 + q * 14 - Math.abs(i); c.moveTo(s[0] + Math.cos(an) * r0, s[1] + Math.sin(an) * r0 * .8); c.lineTo(s[0] + Math.cos(an) * r1, s[1] + Math.sin(an) * r1 * .8); } c.stroke(); return; }
+    // A crescent of air: widest and brightest at the blade, thinning to nothing where the swing began
+    const end = Math.min(ph, .62), start = Math.max(.38, ph - .15), fade = ph > .58 ? Math.max(0, 1 - (ph - .58) / .14) : 1; if (end <= start || fade <= 0) return; const N = 18; let last = null;
+    for (let i = 0; i <= N; i++) {
+      const S = at(start + (end - start) * i / N), k = i / N, p = [pr(Warrior.axeAt(S, 14.6, 7.4)), pr(Warrior.axeAt(S, 10, 9)), pr(Warrior.axeAt(S, 12.5 - 7 * k, 8 - 3 * k))];
+      if (last) { const fill = (m, n, col) => { c.fillStyle = col; c.beginPath(); c.moveTo(...last[m]); c.lineTo(...p[m]); c.lineTo(...p[n]); c.lineTo(...last[n]); c.fill(); }; fill(0, 2, `rgba(255,236,196,${.42 * fade * k * k})`); fill(0, 1, `rgba(255,253,244,${.7 * fade * k * k})`); } last = p;
+    }
+  }
+  function drawSparks(c) { c.lineCap = 'round'; for (const p of sparks) { const f = 1 - p.t / p.l; c.strokeStyle = `rgba(255,${190 + 60 * f | 0},${90 + 130 * f | 0},${f})`; c.lineWidth = .5 + 1.1 * f; c.beginPath(); c.moveTo(p.x, p.y); c.lineTo(p.x - p.vx * .035, p.y - p.vy * .035); c.stroke(); } }
+
+  // Buildings catch fire below this share of their health; drawing lives in fire.js
+  const BURN = .7, ruins = [];
+
+  // ---------- frame
+  function draw(c, cam, W, H, al, S) { // S: {me, sel:Set, hover, reveal, place, time}
+    stamp++; const z = cam.z, me = S.me, n = G.n, x0 = cam.x, y0 = cam.y, x1 = x0 + W / z, y1 = y0 + H / z, time = S.time; c.setTransform(cam.d * z, 0, 0, cam.d * z, -x0 * z * cam.d, -y0 * z * cam.d); c.imageSmoothingEnabled = true; c.fillStyle = '#110d16'; c.fillRect(x0, y0, W / z, H / z);
+    const cs = CT * TILE, bud = { n: S.load ? 99 : 1 }; for (let cy = Math.max(0, Math.floor(y0 / cs)); cy * cs < y1 && cy * CT < n; cy++) for (let cx = Math.max(0, Math.floor(x0 / cs)); cx * cs < x1 && cx * CT < n; cx++) { const k = chunk(cx, cy, bud); if (k) c.drawImage(k, cx * cs, cy * cs, cs + .4, cs + .4); else { c.imageSmoothingEnabled = true; c.drawImage(mini, cx * CT, cy * CT, CT, CT, cx * cs, cy * cs, cs, cs); } }
+    const tx0 = Math.max(0, Math.floor(x0 / TILE) - 1), ty0 = Math.max(0, Math.floor(y0 / TILE) - 1), tx1 = Math.min(n - 1, Math.floor(x1 / TILE) + 1), ty1 = Math.min(n - 1, Math.floor(y1 / TILE) + 2);
+    const L = [], put = (s, x, y, k, o) => L.push({ s, x, y, k, o }); c.lineCap = 'round';
+    c.strokeStyle = 'rgba(235,248,244,.4)'; c.lineWidth = 1.3; c.beginPath();
+    for (let y = ty0; y <= ty1; y++) for (let x = tx0; x <= tx1; x++) { const i = y * n + x, t = G.terr[i], h = Math.imul(i, 2654435761) >>> 0; if (!expl[i] && fogA[i] > 250) continue; const jx = (h & 7) - 3.5, jy = ((h >> 4) & 7) - 3.5;
+      if (t === 4) put(scenery('tree', h % 6), (x + .5) * TILE + jx, (y + .72) * TILE + jy * .6, (y + .72) * TILE + jy * .6); else if (t === 3) put(scenery('rock', h % 6), (x + .5) * TILE, (y + .6) * TILE, (y + .6) * TILE); else if (t === 2 && (h & 3) === 0) { const p = (time * .35 + (h % 100) / 100) % 1, w = Math.sin(p * 3.14) * 7, wx = (x + .5) * TILE + jx + p * 6, wy = (y + .5) * TILE + jy; c.moveTo(wx - w, wy); c.lineTo(wx + w, wy); } else if (stumps.has(i)) { const s = scenery('stump', 0); c.drawImage(s.c, (x + .5) * TILE + s.x + jx, (y + .7) * TILE + s.y, s.w, s.h); } }
+    c.stroke();
+    for (const s of stains) { if (s.t <= 0) continue; const a = Math.min(1, s.t * 1.5, (40 - s.t) / 8) * .5; const gr = c.createRadialGradient(s.x, s.y, 0, s.x, s.y, s.r); gr.addColorStop(0, `rgba(${s.c},${a})`); gr.addColorStop(1, `rgba(${s.c},0)`); c.fillStyle = gr; c.beginPath(); c.ellipse(s.x, s.y, s.r, s.r * .75, 0, 0, 7); c.fill(); }
+    for (const q of G.clouds) { const b = q.kind === 'rot' ? '150,176,50' : '176,214,60'; for (let i = 0; i < 7; i++) { const a = i * .9 + time * .5, r = q.r * TILE * (.3 + .4 * ((i * 37 % 10) / 10)); c.fillStyle = `rgba(${b},${Math.min(.2, q.t * .15)})`; c.beginPath(); c.ellipse(q.x + Math.cos(a) * r, q.y + Math.sin(a) * r * .8, q.r * TILE * .55, q.r * TILE * .42, 0, 0, 7); c.fill(); } }
+    const ring = (x, y, rx, ry, own, dash) => { c.strokeStyle = own ? '#d9ffb0' : '#ffb3a0'; c.lineWidth = 1.6; c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, 7); c.stroke(); };
+    // A falling warrior is still among the standing, so sort him with them until he is down
+    const tMade = performance.now(); let made = 0; const mayDraw = () => { if (made && !S.load && (made > 2 || performance.now() - tMade > 7)) return false; made++; return true; };
+    for (const co of corpses) { if (co.type) { if (co.x < x0 - 60 || co.x > x1 + 60 || co.y < y0 - 60 || co.y > y1 + 90) continue; const q = co.t / FALL_T[co.n], f = 'd' + co.n + b36(Math.min(WF.d - 1, q * (WF.d - 1) + .5 | 0)), s = sprites.get(co.key + f) || warriorSprite(co.type, co.color, co.dir, f, mayDraw()), al = Math.min(1, (co.life - co.t) / 1.6); if (q < 1) L.push({ s, x: co.x, y: co.y, k: co.y, al }); else { c.globalAlpha = Math.max(0, al); c.drawImage(s.c, co.x + s.x, co.y + s.y, s.w, s.h); c.globalAlpha = 1; } continue; }
+      const a = Math.max(0, 1 - co.t / 2.6), f = Math.min(1, co.t * 4); c.save(); c.globalAlpha = a; c.translate(co.x, co.y - (co.air ? 33 * Math.max(0, 1 - co.t * 2) : 0)); c.rotate(f * 1.35); c.scale(1, 1 - f * .25); c.drawImage(co.s.c, co.s.x, co.s.y, co.s.w, co.s.h); c.restore(); }
+    drawChips(c, false); const bars = [];
+    for (const b of G.blds) { if (b.covered || !seesB(b, me) || b.x + b.size * 16 + 40 < x0 || b.x - b.size * 16 - 20 > x1 || b.y + b.size * 16 < y0 - 10 || b.y - b.size * 16 - 70 > y1) continue; const sel = S.sel.has(b.id); if (sel || S.hover === b.id) { const h = b.size * 16 + 2; c.strokeStyle = b.owner === me ? '#d9ffb0' : b.owner < 0 ? '#fff0c0' : '#ffb3a0'; c.lineWidth = 1.8; const q = 9; c.beginPath(); for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { c.moveTo(b.x + sx * h, b.y + sy * (h - q)); c.lineTo(b.x + sx * h, b.y + sy * h); c.lineTo(b.x + sx * (h - q), b.y + sy * h); } c.stroke(); }
+      const p = b.owner >= 0 ? G.players[b.owner] : null, key = b.y + b.size * 16 - 14; if (!b.done) put(bldSprite(p && FACTIONS[p.f].grows ? 'sprout' : 'site', p.f, p.color, b.size), b.x, b.y, key - .1); if (b.done || b.prog > .22) { const s = bldSprite(b.type, p ? p.f : '', p ? p.color : 0, b.tier); L.push({ s, x: b.x, y: b.y, k: key, clip: b.done ? 1 : (b.prog - .22) / .78, grow: b.grow && !b.done, fire: b.done && b.owner >= 0 && (b.hp < b.mhp * BURN || Fire.has(b.id)) && (b.vis || b.owner === me) ? b : null }); }
+      if (b.owner >= 0 && (sel || S.hover === b.id || b.hp < b.mhp * .98 || !b.done) && (b.vis || b.owner === me)) bars.push([b, b.x, b.y - b.size * 16 - 14, b.size * 11]); }
+    for (const r of ruins) if (vis[Math.min(n * n - 1, (r.y / TILE | 0) * n + (r.x / TILE | 0))]) L.push({ ruin: r, x: r.x, y: r.y, k: r.y });
+    const flyers = [];
+    for (const u of G.units) { if (u.hidden || !seesU(u, me)) continue; const x = u.px + (u.x - u.px) * al, y = u.py + (u.y - u.py) * al; u.vx = x; u.vy = y; if (x < x0 - 60 || x > x1 + 60 || y < y0 - 40 || y > y1 + 90) continue; const d = u.d, col = G.players[u.owner].color, ca = u.carry ? u.carry.r : '';
+      const splitting = d.tools && u.atk >= 0 && !u.moving && toolOf(u) === 0, face = splitting ? splitDir(u) : u.dir; if (splitting) setOut(u);
+      let f = d.tools ? harvesterFrame(u, G.time, ca) : d.moves ? warriorFrame(u, time) : u.atk >= 0 ? 'a' + Math.min(5, u.atk * 6 | 0) : u.moving ? 'w' + ((u.anim / (d.cls === 'cav' || d.cls === 'heavy' ? 7 : 5) | 0) % 6) + ca : 'i0' + ca;
+      if (d.air && u.atk < 0) f = 'w' + ((time * 9 + u.id * 2 | 0) % 6);
+      const key = unitKey(u.type, col, face, u.female);
+      let s = sprites.get(key + f);
+      if (!s) {
+        if (d.moves) s = warriorSprite(u.type, col, face, f, mayDraw());
+        else if (mayDraw()) {
+          s = unitSprite(u.type, col, face, f, u.female);
+        } else {
+          if (f[0] === 'h') for (let q = parseInt(f[2], 36); q >= 0 && !s; q--) s = sprites.get(key + f.slice(0, 2) + q.toString(36));
+          if (d.tools && ca !== '') for (let q = 1; q <= strides && !s; q++) s = sprites.get(key + 'w' + ((+f[1] + strides - q) % strides) + ca);
+          s = s || sprites.get(key + 'i0') || unitSprite(u.type, col, face, 'i0', u.female);
+        }
+      }
+      const rr = d.cls === 'heavy' || d.cls === 'siege' ? 17 : d.cls === 'cav' ? 15 : d.air ? 18 : 10, sel = S.sel.has(u.id), Z = d.air ? 33 + Math.sin(time * 2 + u.id) * 2 : 0; if (d.air) { c.fillStyle = 'rgba(14,12,26,.32)'; c.beginPath(); c.ellipse(x + 14, y + 4, 19, 12, 0, 0, 7); c.fill(); } if (sel || S.hover === u.id) ring(x, y + 1 - Z * .0, rr, rr * .72, u.owner === me);
+      if (u.buffs.frenzy) { c.strokeStyle = 'rgba(255,96,70,.75)'; c.lineWidth = 2; c.beginPath(); c.ellipse(x, y + 1, rr + 2, rr * .72 + 2, 0, time * 6, time * 6 + 4); c.stroke(); } (d.air ? flyers : L).push({ s, x, y: y - Z, k: y, sh: u.shield > 0 ? rr : 0, arc: d.moves && f[0] === 'k' ? u : null }); if (sel || S.hover === u.id || u.hp < u.mhp * .98) bars.push([u, x, y - Z - (d.cls === 'heavy' || d.cls === 'cav' ? 46 : d.air ? 26 : d.cls === 'siege' ? 36 : 32), rr]); }
+    putBlocks(L, (x, y) => x > x0 - 50 && x < x1 + 50 && y > y0 - 50 && y < y1 + 60 && (S.reveal || vis[Math.min(n * n - 1, (y / TILE | 0) * n + (x / TILE | 0))])); busy = made > 0; L.sort((a, b) => a.k - b.k);
+    const blit = o => { if (o.arc && o.arc.dir > 4) trail(c, o.arc, o.x, o.y); if (o.ruin) return Fire.ruin(c, o.ruin); const s = o.s; if (o.al !== undefined) { c.globalAlpha = Math.max(0, o.al); c.drawImage(s.c, o.x + s.x, o.y + s.y, s.w, s.h); c.globalAlpha = 1; return; } if (o.clip !== undefined && o.clip < 1) { if (o.grow) { const q = .3 + .7 * o.clip; c.drawImage(s.c, o.x + s.x * q, o.y + s.y * q + 10 * (1 - q), s.w * q, s.h * q); } else { const q = Math.max(.02, o.clip), h = s.c.height, top = Math.round(h * (1 - q)); c.drawImage(s.c, 0, top, s.c.width, h - top, o.x + s.x, o.y + s.y + top / SS, s.w, (h - top) / SS); } } else c.drawImage(s.c, o.x + s.x, o.y + s.y, s.w, s.h); if (o.arc && o.arc.dir <= 4) trail(c, o.arc, o.x, o.y); if (o.fire) Fire.building(c, s, o.x, o.y, o.fire.size, o.fire.id, 1 - o.fire.hp / (o.fire.mhp * BURN)); if (o.sh) { c.strokeStyle = 'rgba(160,232,255,.8)'; c.fillStyle = 'rgba(150,225,255,.16)'; c.lineWidth = 1.4; c.beginPath(); c.ellipse(o.x, o.y - 11, o.sh + 5, o.sh + 9, 0, 0, 7); c.fill(); c.stroke(); } }; for (const o of L) blit(o); for (const o of flyers.sort((a, b) => a.k - b.k)) blit(o);
+    for (const s of G.shots) { const f = Math.min(1, s.t / s.T), arc = s.splash ? Math.sin(f * 3.14) * Math.min(90, s.T * 60) : 0, sy = s.y - (s.z0 + (s.tz - s.z0) * f) * .75 - arc, ang = Math.atan2(s.ty - s.sy - (s.tz - s.z0) * .75, s.tx - s.sx); if (!vis[Math.min(n * n - 1, (s.y / TILE | 0) * n + (s.x / TILE | 0))]) continue;
+      if (s.kind === 'arc') { c.strokeStyle = 'rgba(150,245,255,.9)'; c.lineWidth = 2; c.beginPath(); c.moveTo(s.sx, s.sy - 33); for (let i = 1; i < 6; i++) c.lineTo(s.sx + (s.tx - s.sx) * i / 6 + (Math.random() - .5) * 14, s.sy - 33 + (s.ty - s.sy + 25) * i / 6 + (Math.random() - .5) * 14); c.lineTo(s.tx, s.ty - 8); c.stroke(); } else if (s.kind === 'bolt' || s.kind === 'quill') { c.strokeStyle = s.kind === 'bolt' ? '#f3e3b4' : '#efe6cf'; c.lineWidth = 1.8; c.beginPath(); c.moveTo(s.x, sy); c.lineTo(s.x - Math.cos(ang) * 11, sy - Math.sin(ang) * 11); c.stroke(); } else { const q = { shell: ['#2b2526', 4.4], bile: ['#b4d43c', 4.6], spark: ['#ffe08a', 3], spore: ['#e36bd0', 3], dust: ['#e9d9a0', 3.4] }[s.kind]; c.fillStyle = q[0]; c.strokeStyle = 'rgba(20,14,20,.6)'; c.lineWidth = 1; c.beginPath(); c.arc(s.x, sy, q[1], 0, 7); c.fill(); c.stroke(); if (s.kind !== 'shell' && Math.random() < .5) puff(s.x, s.y, (s.y - sy) / .75, 1, q[0], 6, .3, 1.8, 2, 0); if (s.splash) { c.fillStyle = 'rgba(14,12,26,.3)'; c.beginPath(); c.ellipse(s.x, s.y, 5, 3, 0, 0, 7); c.fill(); } } }
+    drawChips(c, true); drawSparks(c); for (const p of parts) { c.globalAlpha = Math.min(1, (p.l - p.t) / p.l * 1.6); c.fillStyle = p.c; const s = p.s * (p.g < 0 ? 1 + p.t : 1); c.beginPath(); c.arc(p.x, p.y - p.z * .75, s, 0, 7); c.fill(); } c.globalAlpha = 1; Fire.over(c, x0, y0, x1, y1);
+    for (const f of fx) if (f.t < f.l) { const q = f.t / f.l; c.strokeStyle = `rgba(${f.c},${1 - q})`; c.lineWidth = 3.5 * (1 - q) + .5; c.beginPath(); c.ellipse(f.x, f.y, f.r * Math.sqrt(q), f.r * Math.sqrt(q) * .75, 0, 0, 7); c.stroke(); }
+    if (!S.reveal) { c.imageSmoothingEnabled = true; c.drawImage(fogC, 0, 0, n * TILE, n * TILE); }
+    if (!S.demo) for (const [e, x, y, w] of bars) { if (e.owner !== me && !e.done && e.k === 'b' && !e.vis) continue; const f = Math.max(0, e.hp / e.mhp); c.fillStyle = 'rgba(20,14,20,.85)'; c.fillRect(x - w - 1, y - 1, w * 2 + 2, 5); c.fillStyle = f > .6 ? '#8fd14f' : f > .3 ? '#f0b83a' : '#e8533a'; c.fillRect(x - w, y, w * 2 * f, 3); if (e.d.mana && e.owner === me) { c.fillStyle = 'rgba(20,14,20,.85)'; c.fillRect(x - w - 1, y + 4, w * 2 + 2, 3); c.fillStyle = '#74c7ef'; c.fillRect(x - w, y + 4, w * 2 * e.mana / 100, 2); } if (e.k === 'b' && !e.done) { c.fillStyle = 'rgba(20,14,20,.85)'; c.fillRect(x - w - 1, y + 4, w * 2 + 2, 4); c.fillStyle = '#f2e3bb'; c.fillRect(x - w, y + 4, w * 2 * Math.min(1, e.prog), 3); } }
+  }
+  function drawMini(cv, cam, W, H, me, reveal, pings) {
+    const c = cv.getContext('2d'), s = cv.width / G.n; if (G.mapDirty) miniTerrain(); c.imageSmoothingEnabled = false; c.drawImage(mini, 0, 0, cv.width, cv.height); for (const b of G.blds) { if (b.owner < 0) { if (!expl[(b.ty + 1) * G.n + b.tx + 1] && !reveal) continue; c.fillStyle = b.type === 'mine' ? '#ffa04a' : '#6ff0de'; c.fillRect(b.tx * s, b.ty * s, 3 * s, 3 * s); } }
+    c.imageSmoothingEnabled = true; if (!reveal) c.drawImage(fogC, 0, 0, cv.width, cv.height); for (const b of G.blds) if (b.owner >= 0 && seesB(b, me)) { c.fillStyle = TEAM_COLORS[G.players[b.owner].color][0]; c.fillRect(b.tx * s, b.ty * s, b.size * s, b.size * s); c.strokeStyle = 'rgba(0,0,0,.5)'; c.strokeRect(b.tx * s, b.ty * s, b.size * s, b.size * s); } for (const u of G.units) if (!u.hidden && seesU(u, me)) { c.fillStyle = u.owner === me ? '#f7ffe0' : TEAM_COLORS[G.players[u.owner].color][0]; const q = Math.max(2.4, s * 1.2); c.fillRect((u.tx + .5) * s - q / 2, (u.ty + .5) * s - q / 2, q, q); }
+    const k = s / TILE; c.strokeStyle = '#fff4d0'; c.lineWidth = 1.5; c.strokeRect(cam.x * k, cam.y * k, W / cam.z * k, H / cam.z * k); for (const p of pings) { const a = 1 - p.t / 3; c.strokeStyle = `rgba(255,90,60,${a})`; c.lineWidth = 2.5; c.beginPath(); c.arc(p.x * k, p.y * k, 4 + (p.t * 14) % 16, 0, 7); c.stroke(); }
+  }
+  return { init, prewarm, trickle, draw, drawMini, sight, fogStep, stepFx, event, icon, bldSprite, unitSprite, seesU, seesB, fx, isVis: i => vis[i], isExpl: i => expl[i] };
+})();

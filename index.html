@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Gloamwick</title>
+<meta name="claude:search" content="Gloamwick is a single-player real-time strategy game in the classic 1990s style. Lead the marshfolk and Wicker Kin of the Wick Concord or the fungal Gloamroot, gather ore, timber and aether, build a base, train an army and destroy up to three computer opponents. Pre-rendered look, fog of war, minimap, hotkeys.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grenze+Gotisch:wght@500;700&family=Grenze:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="menu.css">
+</head>
+<body>
+<audio id="wickTrack" preload="none"></audio>
+<canvas id="world" aria-label="Battlefield"></canvas>
+
+<div id="hud" hidden>
+  <header id="top">
+    <div class="res" id="r0" title="Ore: dug from seams"><i class="gem ore"></i><b>0</b></div>
+    <div class="res" id="r1" title="Timber: cut from trees"><i class="gem timber"></i><b>0</b></div>
+    <div class="res" id="r2" title="Aether: drawn from vents once you build on them"><i class="gem aether"></i><b>0</b></div>
+    <div class="res" id="rs" title="Supply used / available"><i class="gem supply"></i><b>0/0</b></div>
+    <button id="idle" title="Select next idle worker ( . )">Idle workers <b>0</b></button>
+    <span id="clock">0:00</span>
+    <button id="slower" title="Slower ( - )">−</button><span id="speed">1×</span><button id="faster" title="Faster ( + )">+</button>
+    <button data-fs title="Full screen on or off ( Z )">Full screen</button>
+    <button id="menuBtn" title="Pause and options (F10)">Menu</button>
+  </header>
+  <div id="log" aria-live="polite"></div>
+  <div id="hint"></div>
+  <footer id="bar">
+    <div id="mapBox"><canvas id="mini" width="368" height="368" aria-label="Minimap"></canvas></div>
+    <section id="info"></section>
+    <section id="card" aria-label="Commands"></section>
+  </footer>
+  <div id="tip" hidden></div>
+</div>
+
+<main id="menu" data-screen="home">
+  <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="gilt" x2=".25" y2="1"><stop stop-color="#fff3b3"/><stop offset=".42" stop-color="#c79547"/><stop offset=".68" stop-color="#f9da86"/><stop offset="1" stop-color="#93602d"/></linearGradient>
+      <path id="bough" d="M112 96C77 88 50 69 40 32C57 69 81 82 112 88ZM83 84Q62 85 53 75Q72 74 83 84M72 77Q49 76 41 63Q58 64 72 77M58 64Q39 63 29 47Q47 50 58 64M48 50Q29 44 26 26Q42 35 48 50M42 36Q25 21 34 6Q43 19 42 36M77 77Q77 56 64 49Q63 66 77 77M62 65Q65 46 54 37Q50 51 62 65M51 50Q55 32 46 24Q42 35 51 50"/>
+      <symbol id="lamp" viewBox="0 0 100 110">
+        <g fill="none" stroke="currentColor" stroke-width="3"><circle cx="50" cy="16" r="9"/><path d="M24 41L50 22 76 41 67 88 50 102 33 88ZM24 41H76M33 88H67M34 41L39 88M66 41L61 88"/></g>
+        <path fill="currentColor" d="M15 41L50 17 85 41 50 32ZM26 88H74L50 105ZM50 46C54 59 63 67 56 78C53 83 46 83 43 78C36 69 49 59 50 46"/>
+      </symbol>
+      <symbol id="tree" viewBox="0 0 100 110"><path fill="currentColor" d="M50 3Q57 20 52 34Q66 26 70 13Q72 32 55 44L53 59Q74 53 80 33L78 18L84 30L97 22L87 37Q82 60 55 69Q56 84 86 95L64 92L72 104L53 91L50 108L46 91L26 104L35 91L12 96Q43 82 44 68Q18 61 13 36L3 22L17 31L22 18L20 36Q26 52 46 59L44 44Q28 32 29 13Q33 25 48 34Q43 21 50 3M13 55Q4 57 4 46Q12 45 13 55M87 55Q88 45 96 46Q96 57 87 55M30 44Q19 35 26 29Q33 32 30 44M70 44Q67 32 74 29Q81 35 70 44"/></symbol>
+      <symbol id="swords" viewBox="0 0 32 32"><path d="M5 3L10 5 25 22 22 25 5 8Z M18 26L26 18M24 24L29 29M27 28L28 27M12 20L7 25 5 23 10 17M18 10L23 5 29 3 27 9 21 14M5 18L14 27M8 24L3 29"/></symbol>
+      <symbol id="eye" viewBox="0 0 32 32"><path d="M2 16Q16 -3 30 16Q16 35 2 16Z"/><circle cx="16" cy="16" r="6"/><circle cx="16" cy="16" r="2" fill="currentColor"/></symbol>
+      <symbol id="book" viewBox="0 0 32 32"><path d="M16 9Q10 4 2 6V25Q10 23 16 28Q22 23 30 25V6Q22 4 16 9V28M6 11L12 13M6 16L12 18M26 11L20 13M26 16L20 18"/></symbol>
+      <symbol id="gear" viewBox="0 0 32 32"><path d="M13 2H19L20 6 23 7 27 6 30 11 27 14V18L30 21 27 26 23 25 20 26 19 30H13L12 26 9 25 5 26 2 21 5 18V14L2 11 5 6 9 7 12 6Z"/><circle cx="16" cy="16" r="5"/></symbol>
+      <symbol id="expand" viewBox="0 0 32 32"><path d="M3 12V4H12M20 4H29V12M29 20V28H20M12 28H3V20"/></symbol>
+    </defs>
+  </svg>
+  <div class="frame" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+  <div id="home">
+    <header class="wordmark">
+      <svg viewBox="0 0 224 110" aria-hidden="true">
+        <g fill="url(#gilt)"><use href="#bough"/><use href="#bough" transform="translate(224 0) scale(-1 1)"/></g>
+        <path d="M112 0L114 14 112 20 110 14ZM76 9L96 27 93 28ZM148 9L128 27 131 28ZM65 33L83 39 83 42ZM159 33L141 39 141 42Z" fill="#e3b667"/>
+        <use href="#lamp" x="72" y="14" width="80" height="88"/>
+      </svg>
+      <h1>Gloamwick</h1>
+      <div class="filigree" aria-hidden="true"><i></i></div>
+    </header>
+    <nav aria-label="Main menu">
+      <button id="skirmish" class="primary"><svg aria-hidden="true"><use href="#swords"/></svg>Skirmish</button>
+      <button id="watch"><svg aria-hidden="true"><use href="#eye"/></svg>Watch Battle</button>
+      <button id="how"><svg aria-hidden="true"><use href="#book"/></svg>How to Play</button>
+      <button id="options"><svg aria-hidden="true"><use href="#gear"/></svg>Options</button>
+    </nav>
+    <footer><button data-fs><svg aria-hidden="true"><use href="#expand"/></svg><span>Full screen</span></button><button id="credits">Credits</button></footer>
+  </div>
+  <button id="endWatch" hidden>‹ Back to menu</button>
+  <form id="setup" class="panel" onsubmit="return false" hidden>
+    <h2>Skirmish</h2>
+    <div class="sectionTitle">Choose your civilization</div>
+    <div id="sides" role="group" aria-label="Civilization"></div>
+    <div class="sectionTitle">Battle settings</div>
+    <div class="opts">
+      <label>Opponents<select id="oN"><option value="1">1 opponent</option><option value="2">2 opponents</option><option value="3">3 opponents</option></select></label>
+      <label>Difficulty<select id="oD"><option value="easy">Gentle</option><option value="normal" selected>Steady</option><option value="hard">Ruthless (+25% income)</option></select></label>
+      <label>Land<select id="oT"><option value="heath">Lowmarsh</option><option value="rust">Rustwood</option><option value="frost">Frostfen</option></select></label>
+      <label>Map size<select id="oS"><option value="72">Small</option><option value="96" selected>Medium</option><option value="128">Large</option></select></label>
+      <label>Your colour<select id="oC"><option value="0">Blue</option><option value="1">Red</option><option value="2">Gold</option><option value="3">Violet</option></select></label>
+    </div>
+    <div class="go">
+      <button id="wickLore" type="button" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#book"/></svg>Wick Concord lore</button>
+      <button id="back" type="button">Back</button><button id="play" class="primary" type="submit">Start battle</button>
+    </div>
+  </form>
+  <section id="preferences" class="panel" hidden>
+    <h2>Options</h2>
+    <button id="battleMusic" type="button">Battle music</button>
+    <button id="effects" type="button">Sound effects</button>
+    <button id="motion" type="button">Screen shake</button>
+    <button id="closeOptions" class="primary">Done</button>
+  </section>
+  <div id="loading" class="panel" role="status" hidden><h2>Preparing the battlefield</h2><div><i></i></div></div>
+</main>
+
+<div id="modal" hidden><div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle"></div></div>
+
+<template id="wickTale">
+  <article class="tale">
+    <div class="sectionTitle">Wick Concord</div>
+    <h2 tabindex="-1">The Second Wick</h2>
+    <p>In Lowmarsh it used to take two people to bring a grievance before the Lamphouse. One to speak and one to swear the first was telling the truth. Married folk thought this a splendid arrangement.</p>
+    <p>Nell sold smoked eels. She lived alone, and every spring the river came in at her front door and went out through the smokehouse. For six years she’d been trying to get the village to raise the bank.</p>
+    <p>In the seventh she took a good brass lamp and a winter’s earnings to the basketmaker.</p>
+    <p>“Weave me a sister,” she said. “An elder one, if you can. I’m tired of knowing best.”</p>
+    <p>He split the wick in two, lit both halves with aether and wove a woman of green willow round the second flame. She took the name Bess. By supper she’d let out the waist of Nell’s best skirt and helped herself to it.</p>
+    <p>At the Lamphouse, Nell had just finished explaining where the bank ought to go when Bess stood up.</p>
+    <p>“And have the whole river through the baker’s nursery?”</p>
+    <p>They quarrelled all the way home. By morning they’d drawn up a plan for a spillway on the back of a flour sack.</p>
+    <p>That summer the baker sent the sisters a loaf every Friday. His wife, who had three sisters of her own, used to linger at the gate to hear Nell and Bess laughing in the kitchen.</p>
+    <p>By autumn half the parish wanted a wicker relation and the other half wanted a law against them. Several households wanted both.</p>
+    <p>The trouble came when the miller tried to sell his wicker son along with the mill. Bess rang the Lamphouse bell. From every village along the spillway came the Wicker Kin, each carrying a lamp with a single wick. They sat down across the mill door. They stayed through haying. They stayed through harvest.</p>
+    <p>When the grain carts backed up as far as the chapel, the villages signed the Wick Concord. One lamp, one voice, whether born or woven. No one could be bought or sold. The miller’s son went off to sea.</p>
+    <p>There’s an old riddle children still tell in Lowmarsh. How do you tell a Clockhound from a wicker dog in the dark? <em>Whistle. The brass one comes.</em></p>
+    <h3 class="sectionTitle">The willow beds</h3>
+    <p>Every winter the Harvesters cut the willows down to stumps. The straight rods that spring up in their place are supple enough for a Lampmender to weave a new finger onto a wounded hand. The finest patch in each village is set aside for families hoping for a child.</p>
+    <p>This spring the rods came up furred with white. Under every stump, the Gloamroot had planted a clutch of sleeping Pufflings.</p>
+    <p>The Concord sent Warriors to guard the willow beds, each shield lit from a family lamp. Across the spillway the Mire Seers posted guards of their own.</p>
+    <p>On either bank, in two quite different tongues, the sentries give the same warning.</p>
+    <p>“Mind where you tread. The little ones are in there.”</p>
+  </article>
+</template>
+
+<script src="js/data.js"></script>
+<script src="js/map.js"></script>
+<script src="js/sim.js"></script>
+<script src="js/ai.js"></script>
+<script src="js/r3d.js"></script>
+<script src="js/models.js"></script>
+<script src="js/warrior.js"></script>
+<script src="js/fire.js"></script>
+<script src="js/view.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/ui.js"></script>
+</body>
+</html>

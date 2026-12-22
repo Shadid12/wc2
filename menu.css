@@ -1,0 +1,139 @@
+@font-face{font-family:Cinzel;src:url('assets/menu/cinzel.ttf') format('truetype');font-weight:400 900;font-display:swap}
+/* Thomas Cole, The Course of Empire: Destruction (1836), public domain.
+   https://commons.wikimedia.org/wiki/File:Cole_Thomas_The_Course_of_Empire_Destruction_1836.jpg */
+#menu, #menu:not([hidden]) + #modal {
+  --head:Cinzel,Georgia,serif;
+  --body:Georgia,'Times New Roman',serif;
+  --ink:#f4e7cb;--dim:#d4c4a3;--edge:#af894b;--hot:#f4d28a;--deep:#191611;--panel:#30281d;
+  font:normal 17px/1.45 var(--body);
+}
+#menu {
+  position:fixed;inset:0;isolation:isolate;display:flex;overflow:auto;
+  padding:clamp(26px,4vh,64px) 5vw;
+  background:#191712;
+}
+#menu:not([data-screen=watch])::before,#menu:not([data-screen=watch])::after {
+  position:fixed;inset:0;content:'';pointer-events:none;z-index:-2;
+}
+#menu::before {
+  background:url('assets/menu/destruction.jpg') 68% 52% / cover no-repeat;
+  filter:saturate(1.08) contrast(1.05);
+}
+#menu::after {
+  background:linear-gradient(90deg,rgba(6,11,12,.91),rgba(12,14,13,.74) 25%,rgba(12,12,9,.35) 49%,transparent 73%),
+    linear-gradient(0deg,#0a0907b3,transparent 24%,transparent 84%,#0a090733),radial-gradient(ellipse at 60% 45%,transparent 45%,#09090885 100%);
+}
+#menu[data-screen=watch]{background:none;pointer-events:none}
+#endWatch{pointer-events:auto;align-self:flex-start}
+#menu:not([data-screen=home]) .frame{display:none}
+.symbols{position:absolute;width:0;height:0;overflow:hidden}
+.frame{position:fixed;inset:15px;border:1px solid #c69b536e;pointer-events:none;box-shadow:0 0 0 4px #160f0940;z-index:1}
+.frame i{position:absolute;width:42px;height:42px;border:solid #dfb772;border-width:2px 0 0 2px;left:-2px;top:-2px}
+.frame i::before,.frame i::after{content:'';position:absolute;top:5px;left:5px;width:16px;height:16px;transform:rotate(45deg);border:1px solid #cca35d}
+.frame i::after{background:#e7bf79;width:5px;height:5px;top:10.5px;left:10.5px;box-shadow:0 0 7px #b6802f}
+.frame i:nth-child(even){left:auto;right:-2px;scale:-1 1}
+.frame i:nth-child(n+3){top:auto;bottom:-2px;transform:scaleY(-1)}
+#home{width:min(51vw,780px);margin:auto 0;text-align:center;padding:24px 0 64px}
+.wordmark{filter:drop-shadow(0 3px 2px #0a0806) drop-shadow(0 0 22px #100d08)}
+.wordmark svg{display:block;margin:0 auto -4px;width:clamp(108px,15vw,200px);color:#edca7c}
+.wordmark h1{
+  position:relative;margin:0;font:700 min(7.1vw,109px)/1.19 var(--head);letter-spacing:.018em;
+  background:linear-gradient(#bd8b44 7%,#fff4c7 27%,#f7dc96 49%,#b67f38 59%,#eac47c 77%,#8c5825 94%);
+  background-clip:text;color:transparent;-webkit-text-stroke:.55px #ebcc87;
+  filter:drop-shadow(0 2px 0 #684319) drop-shadow(0 4px 0 #130d07);
+}
+.wordmark h1::first-letter{font-size:1.16em}
+.filigree,.sectionTitle{display:flex;align-items:center;justify-content:center;gap:16px;color:#d6ad67}
+.filigree{margin:3px auto clamp(32px,6vh,66px);width:85%}
+.filigree::before,.filigree::after,.sectionTitle::before,.sectionTitle::after{
+  content:'';height:1px;flex:1;background:linear-gradient(to right,transparent,#e9c67c);
+}
+.filigree::after,.sectionTitle::after{transform:scaleX(-1)}
+.filigree i{width:11px;height:11px;background:#e0ac56;transform:rotate(45deg);outline:1px solid #d5ab60;outline-offset:3px;box-shadow:-13px 13px 0 -3px #d7ac65,13px -13px 0 -3px #d7ac65}
+#home nav{display:grid;gap:clamp(10px,1.65vh,18px);width:min(75%,396px);margin:auto}
+#menu button,#menu:not([hidden]) + #modal button{
+  position:relative;border-radius:1px;min-height:48px;padding:10px 22px;
+  background:linear-gradient(90deg,#0d0c09aa,transparent 30% 70%,#0d0c09aa),linear-gradient(#43382b,#2b251d 44%,#211d18 52%,#322a20);
+  border:1px solid #bf9959;box-shadow:0 2px 0 1px #080705,0 5px 14px #0503019c,inset 0 0 0 2px #171008,inset 0 0 0 3px #b892535e;
+  color:#f0dbac;font:600 16px/1.24 var(--head);letter-spacing:.04em;text-shadow:0 2px 2px #0e0b07;
+  transition:filter .16s,border-color .16s;
+}
+#menu nav button{min-height:clamp(52px,7vh,68px);font-size:clamp(18px,1.6vw,23px);padding-inline:47px;letter-spacing:.055em}
+#menu nav button::after{content:'';position:absolute;right:9%;top:50%;width:6px;height:6px;transform:translateY(-50%) rotate(45deg);border:1px solid #b58b4a;box-shadow:inset 0 0 0 1px #312312;background:#c29c54}
+#menu button.primary{
+  color:#fff0c6;border-color:#f1ce80;
+  background:linear-gradient(90deg,#26090885,transparent 32% 68%,#26090885),linear-gradient(#ab4831,#802b1e 46%,#702318 52%,#8a3020);
+  box-shadow:0 2px 0 1px #0d0906,0 5px 14px #080400bd,inset 0 0 0 2px #431910,inset 0 0 0 3px #dcab60;
+}
+#menu button:hover,#menu:not([hidden]) + #modal button:hover{filter:brightness(1.24);border-color:#f8d391}
+#menu button:active{filter:brightness(.92)}
+#home button svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round;color:#e3bd75}
+#home nav svg{position:absolute;left:8%;top:50%;transform:translateY(-50%);width:26px;height:26px}
+#home footer{position:absolute;bottom:26px;left:clamp(40px,4vw,84px);display:flex;align-items:center;gap:24px}
+#menu footer button{display:flex;gap:9px;align-items:center;font:500 14px var(--head);letter-spacing:.07em;color:#dac398;padding:8px 0;border:0;box-shadow:none;background:none;min-height:42px}
+#menu footer svg{width:17px;height:17px}
+#menu footer button+button::before{content:'';position:absolute;left:-13px;top:50%;background:#ceac6f;width:4px;height:4px;transform:rotate(45deg)}
+#menu .panel,#menu:not([hidden]) + #modal .sheet{
+  background:linear-gradient(120deg,#332a1feb,#1e1c18f7 40%,#181713f7),url('assets/menu/destruction.jpg') center/cover;
+  border:1px solid #ddb36b;border-radius:0;box-shadow:0 0 0 4px #1b120d,0 0 0 5px #98743f,inset 0 0 0 5px #1c1711,inset 0 0 0 6px #826337,0 14px 70px #000c;
+  padding:clamp(24px,3.4vw,50px);
+}
+#menu .panel{display:grid;gap:24px;width:min(100%,1000px);margin:auto}
+#menu h2,#menu:not([hidden]) + #modal h2{font:600 clamp(30px,3.3vw,48px)/1.2 var(--head);text-align:center;color:#f4d696;text-shadow:0 2px 3px #000}
+.sectionTitle{font:600 15px var(--head);letter-spacing:.1em;text-align:center}
+#sides{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+#menu #sides button{display:grid;grid-template-columns:74px 1fr;gap:6px 16px;text-align:left;padding:22px 18px;align-items:center;letter-spacing:0;background:#12110ef0;border-color:#806845;box-shadow:inset 0 0 32px #0008}
+#menu #sides button[aria-pressed=true]{background:linear-gradient(115deg,#75532d55,#352b20);border-color:#fad789;box-shadow:inset 0 0 0 3px #191510,inset 0 0 0 4px #ac884b}
+#sides button[aria-pressed=true]::after{content:'✓';position:absolute;right:11px;top:8px;color:#e4c07d}
+#sides .crest{grid-row:span 2;align-self:start;background:linear-gradient(115deg,#345872,#132b40);color:#f9d389;clip-path:polygon(0 0,100% 0,100% 76%,50% 100%,0 76%);padding:12px 8px 20px;border-top:3px double #d7ab5a}
+#sides [data-f=gloam] .crest{background:linear-gradient(115deg,#6d3d43,#3f1d2d)}
+.crest svg{display:block;width:100%;height:auto;aspect-ratio:10/11}
+#sides strong{color:#f5dcaa;align-self:end;font:600 clamp(18px,1.75vw,25px)/1.3 var(--head)}
+#sides .blurb{font:normal 16px/1.5 var(--body);color:#d5c7b0;align-self:start}
+.opts{display:grid;gap:14px;grid-template-columns:1fr 1.4fr 1fr 1fr 1fr}
+.opts label{display:grid;gap:7px;font:500 14px var(--head);color:#d9bc83}
+.opts select{padding:8px 10px;width:100%;min-height:43px;border:1px solid #947444;border-radius:1px;font:normal 17px var(--body);background:#13120f}
+.go{display:flex;gap:12px;justify-content:flex-end;margin-top:8px}
+#menu #wickLore{display:flex;align-items:center;gap:9px;margin-right:auto;padding-inline:0;background:none;border:none;box-shadow:none;color:#e3bd75;font-size:14px}
+#wickLore svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round}
+#menu #play{min-width:220px}
+#menu #preferences,#menu #loading{max-width:510px;gap:17px}
+#preferences button[aria-pressed]{display:flex;align-items:center;justify-content:space-between}
+#preferences button[aria-pressed]::after{content:'Off';color:#c4b097}
+#preferences button[aria-pressed=true]::after{content:'On';color:#ffdc89}
+#loading div{height:13px;background:#120f0c;border:1px solid var(--edge)}
+#loading i{display:block;height:100%;width:0;background:linear-gradient(#ffdd95,#b5813d)}
+#menu:not([hidden]) + #modal{background:#070707bc}
+#menu:not([hidden]) + #modal .row{justify-content:center;margin-top:24px}
+#menu:not([hidden]) + #modal .keys{font-size:15px}
+#menu:not([hidden]) + #modal p{margin:16px 0;color:#e3d6bd}
+.tale{line-height:1.6;user-select:text;-webkit-user-select:text}
+.tale .sectionTitle{margin:24px 0 10px}
+.tale .sectionTitle:first-child{margin-top:0}
+@media(max-width:960px){
+  #home{width:60vw}.wordmark h1{font-size:8.3vw}
+  .opts{grid-template-columns:repeat(3,1fr)}
+  #menu #sides button{grid-template-columns:48px 1fr;padding:18px 14px;column-gap:10px}
+  #sides .blurb{grid-column:1/-1}#sides .crest{grid-row:auto;padding:5px 5px 12px}#sides strong{align-self:center}
+}
+@media(max-width:700px),(max-aspect-ratio:4/5){
+  #menu{padding:28px 6vw}#menu::before{background-position:80% center}
+  #menu::after{background:linear-gradient(0deg,#090908e6,#0a0a0a8c 65%,#120c0733)}
+  .frame{inset:10px}#home{width:100%;padding-top:60px}.wordmark h1{font-size:12vw}
+  .wordmark svg{width:clamp(106px,26vw,155px)}#home nav{width:min(92%,380px)}
+  #home footer{left:50%;transform:translateX(-50%);white-space:nowrap;bottom:17px}
+  .sectionTitle{font-size:13px;letter-spacing:.04em;gap:6px}
+  #menu .panel{gap:13px;padding:20px}#sides{gap:12px;grid-template-columns:1fr}
+  #menu #sides button{padding:14px;grid-template-columns:50px 1fr}
+  #sides .blurb{grid-column:2;font-size:14px;line-height:1.35}#sides .crest{grid-row:span 2}
+  .opts{grid-template-columns:1fr 1fr;gap:10px}.opts select{font-size:16px;padding:6px}
+  .opts label:nth-child(2){grid-row:3;grid-column:1/-1}
+  #menu #play{min-width:0;flex:1}#menu .go button{padding:9px 12px;font-size:15px}
+  .go{flex-wrap:wrap}#menu #wickLore{width:100%;justify-content:center;min-height:40px;padding:4px 0}
+  #menu:not([hidden]) + #modal .keys{grid-template-columns:1fr}
+}
+@media(max-height:640px){
+  #home{padding:10px 0 4px}#home footer{position:static;justify-content:center;transform:none;margin:10px auto 0}
+  .wordmark svg{width:85px}.filigree{margin-bottom:22px}#home nav{gap:9px}
+  #home nav button{min-height:45px;font-size:17px}
+}
