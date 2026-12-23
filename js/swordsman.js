@@ -677,5 +677,7 @@ const Swordsman = (() => {
   }
 
   M.swordsman = (m, p) => draw(m, p);
-  return { MOVES, FALLS, STRIDE, FRAMES, COMBO, COMBO_B, pose, solve, bladeAt };
+  // The vector, posing and plate helpers are shared with crossbowman.js
+  const kit = { add, sub, dot, len, norm, cross, mix, clamp, mul, cols, axis, euler, reach, track, copy, bump, plate, plateXZ };
+  return { MOVES, FALLS, STRIDE, FRAMES, COMBO, COMBO_B, pose, solve, bladeAt, kit };
 })();

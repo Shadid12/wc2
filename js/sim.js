@@ -84,7 +84,7 @@ class Game {
   lvl(o, id) { return o < 0 ? 0 : this.players[o].up[id] || 0; }
   dmgOf(e) { const d = e.d; let v = d.dmg || 0; if (e.k === 'b') return v + 2 * this.lvl(e.owner, 'ranged'); if (['ranged', 'air'].includes(d.cls)) v += 2 * this.lvl(e.owner, 'ranged'); else if (['melee', 'cav', 'heavy', 'scout'].includes(d.cls)) v += 2 * this.lvl(e.owner, 'melee'); return v; }
   armOf(e) { return e.d.ar + (e.k === 'u' && e.d.cls !== 'worker' ? this.lvl(e.owner, 'armor') : 0); }
-  rngOf(e) { return e.d.rng + ((e.type === 'bolter' || e.type === 'tower') && this.lvl(e.owner, 'range') ? 1 : 0); }
+  rngOf(e) { return e.d.rng + ((e.type === 'crossbowman' || e.type === 'tower') && this.lvl(e.owner, 'range') ? 1 : 0); }
   hostile(a, b) { return b.owner >= 0 && a !== b.owner; }
   canHit(e, t) { return t.k === 'b' || !t.d.air || !!e.d.aa; }
 
@@ -303,7 +303,7 @@ class Game {
   // 1 attacking, 0 closing in, 2 cannot
   fight(u, t, dt, chase = true) {
     const R = this.rngOf(u), d = this.dist(u, t); if (u.d.minr && d < u.d.minr) return 2;
-    if (d <= R && !u.moving) { u.path = null; if (u.atk < 0) this.face(u, t.x, t.y); if (u.cd <= 0 && u.atk < 0) { u.cd = u.d.cd / (u.buffs.frenzy ? 1.5 : 1); u.atk = 0; u.landed = false; u.pend = t.id; if (u.d.moves) { u.combo = (u.combo ?? u.id * 3) + 1; u.vsB = t.k === 'b'; this.ev('swing', u.x, u.y); } } return 1; }
+    if (d <= R && !u.moving) { u.path = null; if (u.atk < 0) this.face(u, t.x, t.y); if (u.cd <= 0 && u.atk < 0) { u.cd = u.d.cd / (u.buffs.frenzy ? 1.5 : 1); u.atk = 0; u.landed = false; u.pend = t.id; if (u.d.moves) { u.combo = (u.combo ?? u.id * 3) + 1; u.vsB = t.k === 'b'; u.vsAir = !!t.d.air; if (!u.d.proj) this.ev('swing', u.x, u.y); } } return 1; }
     if (u.atk >= 0 && !u.moving) return 1;
     if (!chase) return u.moving ? (this.go(u, this.rect(t, R), dt), 0) : 2; const r = this.go(u, this.rect(t, R), dt); return r === 2 ? 2 : 0;
   }

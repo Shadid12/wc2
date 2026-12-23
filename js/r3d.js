@@ -19,7 +19,9 @@ const R3 = (() => {
   }
 
   // Surface finishes: '' plain, n mottled, p planks, b brick, s shingles, m metal, g glowing, c spotted cap,
-  // w basket weave (round), v basket weave (flat disc facing x), k knitted mail, f fur
+  // w basket weave (round), v basket weave (flat disc facing x), k knitted mail, f fur,
+  // r split-reed weave (round), d split-reed weave (dome round z), h plaited straw hat, t twisted rope ring, o oak grain along x,
+  // a thatch, x rubble stone (flagstones on top), j lattice
   class Model {
     constructor() { this.p = []; this.xf = null; }
     // Optional pose transform for whatever is added next: lean (shear by height), twist about z, then shift
@@ -129,6 +131,20 @@ const R3 = (() => {
       case 'k': { const row = Math.floor(z / 1.35 + 50), a = Math.atan2(n[1], n[0]) * 4.5 + 60 + (row & 1) * .5, v = (z / 1.35 + 50) % 1, c = Math.abs(a % 1 - .5) * 2; f = v < .5 * c + .12 ? .6 : 1.02 + .2 * v; break; }
       case 'f': f = .62 + .5 * noise3(x * 1.1 + 40, y * 1.5 + 40, z * .6 + 40) + .22 * noise3(x * 2.4 + 9, y * 2.6 + 70, z * 1.2 + 9); break;
       case 'y': f = .74 + .3 * noise3(x * 1.3 + 40, y * 1.3 + 40, z * 1.3 + 40) + .2 * noise3(x * .5 + 9, y * 2.2 + 70, z * .6 + 9); break; // straw
+      case 'r': case 'd': { // staggered strips; on a dome the rows run out from the pole
+        const v = (tx === 'r' ? z / 1.3 : Math.acos(Math.max(-1, Math.min(1, n[2]))) * 3.1) + 50, row = Math.floor(v), a = Math.atan2(n[1], n[0]) * 2.55 + 60 + (row & 1) * .5, c = a % 1, e = v % 1;
+        f = (.74 + .4 * Math.sin(c * 3.14)) * (.88 + .24 * hash3(Math.floor(a), row, 3)) * (e < .22 ? .55 : e > .8 ? .86 : 1); break; }
+      case 'h': { const q = Math.hypot(x, y), v = (Math.abs(n[2]) > .6 ? q : z + 9) / .82 + 50, row = Math.floor(v), a = Math.atan2(y, x) * 7 + 60 + (row & 1) * .5; f = (.8 + .3 * hash3(Math.floor(a * 2), row, 9)) * (v % 1 < .24 ? .7 : 1) * (a % 1 < .16 ? .86 : 1); break; }
+      case 't': { const a = Math.atan2(y, x) * 4.8 + z * .9 + 60; f = .62 + .5 * Math.sin((a % 1) * 3.14); break; }
+      case 'o': f = .76 + .3 * noise3(x * .3 + 20, y * 2.6 + 20, z * 2.6 + 20) + .16 * noise3(x * .9 + 5, y * 5 + 40, z * 5 + 40); break;
+      case 'a': { // thatch: fine streaks down the slope, ragged courses, moss in patches
+        const k = noise3(u * 1.7 + 30, z * .22 + 30, 4), v = (z + 1.2 * noise3(u * .45 + 9, 3, 7)) / 6.5 + 50, e = v % 1, w = noise3(x * .085 + 60, y * .085 + 60, z * .11 + 60);
+        f = (.68 + .5 * k + .16 * noise3(u * 3.4 + 7, z * .5 + 80, 9)) * (e < .13 ? .74 : e > .8 ? 1.06 : 1); if (w > .62) { const q = Math.min(.62, (w - .62) * 6) * (.6 + .8 * k); r += (104 - r) * q; g += (122 - g) * q; b += (52 - b) * q; } break; }
+      case 'x': { // rubble or flagstones: irregular cells with dark joints
+        const top = Math.abs(n[2]) > .7, k = top ? 4.6 : 3.3, p = (top ? x : u) / k + 90, q = (top ? y : z * 1.35) / k + 90, i = Math.floor(p), j = Math.floor(q); let d1 = 9, d2 = 9, id = 0;
+        for (let X = i - 1; X <= i + 1; X++) for (let Y = j - 1; Y <= j + 1; Y++) { const h = hash3(X, Y, 21), D = Math.hypot(X + .15 + .7 * h - p, Y + .15 + .7 * hash3(X, Y, 22) - q); if (D < d1) { d2 = d1; d1 = D; id = h; } else if (D < d2) d2 = D; }
+        f = (.78 + .38 * id) * (d2 - d1 < .13 ? .6 : 1); break; }
+      case 'j': { const a = ((u + z) / 2.7 + 90) % 1, c = ((u - z) / 2.7 + 90) % 1; f = a < .4 || c < .4 ? (a < .4 ? 1.06 : .9) : .36; break; } // open lattice
       case 'p': { const s = Math.floor(u / 4 + 100); f = 0.86 + 0.22 * hash3(s, 3, 1); if (((u / 4 + 100) % 1) < 0.16) f *= 0.66; break; }
       case 'l': { const s = Math.floor(z / 4 + 100); f = 0.86 + 0.22 * hash3(s, 3, 1); if (((z / 4 + 100) % 1) < 0.18) f *= 0.62; break; }
       case 'b': { const row = Math.floor(z / 4 + 50), q = u / 7 + 50 + (row & 1) * .5; f = 0.84 + 0.26 * hash3(Math.floor(q), row, 5); if (((z / 4 + 50) % 1) < 0.18 || (q % 1) < 0.1) f *= 0.68; if (n[2] > .8) f = 0.95 + .1 * noise3(x * .3, y * .3, 0); break; }

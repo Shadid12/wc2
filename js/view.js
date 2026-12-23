@@ -9,16 +9,19 @@ const View = (() => {
   // Combos flow from one move into the next; against walls they favour heavy chops and cleaves
   const WF = { i: 30, w: 12, k: 16, d: 16 }, FALL_T = [1.3, 1.1], LIE = 7, b36 = n => n.toString(36);
   const COMBO = [0, 1, 2, 3, 1, 2, 0, 3, 0, 2], COMBO_B = [0, 0, 1, 0, 2];
-  const rigOf = type => type === 'swordsman' ? Swordsman : Warrior, wfOf = type => rigOf(type).FRAMES || WF;
-  const moveOf = u => { const R = rigOf(u.type), cb = R.COMBO_B || COMBO_B, c = R.COMBO || COMBO; return u.vsB ? cb[u.combo % cb.length] : c[u.combo % c.length]; };
+  const rigOf = type => type === 'swordsman' ? Swordsman : type === 'crossbowman' ? Crossbowman : Warrior, wfOf = type => rigOf(type).FRAMES || WF;
+  const moveOf = u => { const R = rigOf(u.type), cb = R.COMBO_B || COMBO_B, c = R.COMBO || COMBO; if (u.vsAir && R.COMBO_A) return R.COMBO_A[u.combo % R.COMBO_A.length]; return u.vsB ? cb[u.combo % cb.length] : c[u.combo % c.length]; };
   // The simulation frees a fighter soon after the blow lands. Spread the follow-through over the whole
   // cooldown instead, so the weapon is drawn back under its own weight rather than freezing between blows.
   function blowPhase(u) {
     if (u.moving || u.combo === undefined) return -1; const cd = u.d.cd / (u.buffs.frenzy ? 1.5 : 1), T = Math.min(.62, u.d.cd * .8), e = cd - u.cd;
     if (u.atk >= 0 && u.atk < .5) return u.atk; if (!u.landed || u.cd <= 0) return -1; const q = Math.max(0, Math.min(1, (e - T / 2) / Math.max(.1, cd * .97 - T / 2))); return q >= 1 ? -1 : .5 + .5 * Math.pow(q, .8);
   }
+  // A rig may spend fewer frames before the blow than after it (F.pre), as a crossbow reloads slower than it shoots
+  const blowFrame = (F, a) => { const p = F.pre || F.k / 2; return Math.min(F.k - 1, a < .5 ? a * 2 * p | 0 : p + (a - .5) * 2 * (F.k - p) | 0); };
+  const blowTime = (F, n) => { const p = F.pre || F.k / 2; return n < p ? (n + .5) / p / 2 : .5 + (n - p + .5) / (F.k - p) / 2; };
   function warriorFrame(u, time) {
-    const F = wfOf(u.type), R = rigOf(u.type), a = blowPhase(u); if (a >= 0) return 'k' + moveOf(u) + b36(Math.min(F.k - 1, a * F.k | 0));
+    const F = wfOf(u.type), R = rigOf(u.type), a = blowPhase(u); if (a >= 0) return 'k' + moveOf(u) + b36(blowFrame(F, a));
     if (u.moving) return 'w' + b36(Math.floor((u.anim / (R.STRIDE * 4 * grow(u.d)) + u.id * .37) * F.w) % F.w);
     return 'i' + b36(Math.floor((time / (u.type === 'swordsman' ? 4.8 : 4.2) + u.id * .37) * F.i) % F.i);
   }
@@ -36,7 +39,7 @@ const View = (() => {
   }
   function poseOf(f, d) {
     if (f[0] === 'h') return { w: 0, tool: +f[1], a: parseInt(f[2], 36) / HF[f[1]], t: 0, carry: null };
-    if (d.moves) { const F = wfOf(d.id), n = parseInt(f[f.length - 1], 36), t = n / F[f[0]]; return f[0] === 'k' ? { act: 'blow', n: +f[1], t: (n + .5) / F.k } : f[0] === 'd' ? { act: 'fall', n: +f[1], t: n / (F.d - 1) } : { act: f[0] === 'w' ? 'walk' : 'idle', t }; }
+    if (d.moves) { const F = wfOf(d.id), n = parseInt(f[f.length - 1], 36), t = n / F[f[0]]; return f[0] === 'k' ? { act: 'blow', n: +f[1], t: blowTime(F, n) } : f[0] === 'd' ? { act: 'fall', n: +f[1], t: n / (F.d - 1) } : { act: f[0] === 'w' ? 'walk' : 'idle', t }; }
     const n = +f[1] || 0, carry = f[2] ? +f[2] : null;
     if (d.tools) {
       if (f[0] === 'i') return { w: 0, breath: [0, .65, 1, -.65, -1][n], carry };
@@ -47,12 +50,23 @@ const View = (() => {
   }
   const unitKey = (type, color, dir, female) => type + (female ? ':f' : '') + color + dir;
   function unitSprite(type, color, dir, frame, female = false) {
-    const k = unitKey(type, color, dir, female) + frame; let s = sprites.get(k); if (s) return s; const d = U[type], g = grow(d), b = big(d) ? [-50, -70, 78, 40] : d.cls === 'cav' ? [-46, -64, 70, 40] : type === 'swordsman' ? [-56, -64, 74, 50] : d.moves ? [-46, -56, 64, 46] : [-40, -52, 60, 38];
+    const k = unitKey(type, color, dir, female) + frame; let s = sprites.get(k); if (s) return s; const d = U[type], g = grow(d), b = big(d) ? [-50, -70, 78, 40] : d.cls === 'cav' ? [-46, -64, 70, 40] : type === 'swordsman' ? [-56, -64, 74, 50] : type === 'crossbowman' ? [-56, -56, 66, 52] : d.moves ? [-46, -56, 64, 46] : [-40, -52, 60, 38];
     const m = new R3.Model(); M[type](m, { ...poseOf(frame, d), female }); const c = R3.render(m, { yaw: dir * Math.PI / 4, box: b, scale: SS * g, team: TEAM_COLORS[color], shadow: !d.air, crop: true }); s = { c: c.c, x: b[0] * g + c.px / SS, y: b[1] * g + c.py / SS, w: c.w / SS, h: c.h / SS }; sprites.set(k, s); return s;
   }
   function bldSprite(type, f, color, tier = 1) {
-    const k = 'b' + type + f + color + tier; let s = sprites.get(k); if (s) return s; const m = new R3.Model(), any = BM.any[type]; let size = B[type] ? B[type].size : tier; if (any) any(m, tier); else BM[f][type](m, tier); const h = size * 16, b = [-h - 14, -h - 64, h + 34, h + 10];
+    const k = 'b' + type + f + color + tier; let s = sprites.get(k); if (s) return s; const m = new R3.Model(), any = BM.any[type]; let size = B[type] ? B[type].size : tier; if (any) any(m, tier); else BM[f][type](m, tier, true); const h = size * 16, b = [-h - 14, -h - 64, h + (type === 'hall' && f === 'wick' ? 58 : 34), h + 10];
     const c = R3.render(m, { box: b, scale: SS, team: TEAM_COLORS[color] || TEAM_COLORS[0] }); s = { c, x: b[0], y: b[1], w: b[2] - b[0], h: b[3] - b[1] }; sprites.set(k, s); return s;
+  }
+  // Moving pieces of the Concord hall: small looping sprites laid over the still building
+  const living = b => b.type === 'hall' && b.owner >= 0 && G.players[b.owner].f === 'wick';
+  function partSprite(p, tier, color, n) {
+    const k = 'a' + p.id + tier + ':' + color + ':' + n; let s = sprites.get(k); if (s) return s; const m = new R3.Model(), b = p.box(tier); p.build(m, tier, n / p.n);
+    const c = R3.render(m, { box: b, scale: SS, team: TEAM_COLORS[color], shadow: !!p.shadow, crop: true }); s = { c: c.c, x: b[0] + c.px / SS, y: b[1] + c.py / SS, w: c.w / SS, h: c.h / SS }; sprites.set(k, s); return s;
+  }
+  // Fires and lamps are out while the hall is only remembered through the fog
+  function hallLife(c, x, y, tier, color, time, lit) {
+    for (const p of WickHall.parts(tier)) { const s = partSprite(p, tier, color, lit ? Math.floor(time * p.fps) % p.n : 0); c.drawImage(s.c, x + s.x, y + s.y, s.w, s.h); }
+    if (!lit) return; WickHall.FIRES.forEach(([fx, fy], i) => Fire.hearth(c, x + fx, y + fy - .5, 10, i * 7 + 3)); WickHall.LANTERNS.forEach(([lx, ly, lz], i) => Fire.lamp(c, x + lx, y + ly - lz * .75, 13, .5, i * 5 + 1));
   }
   function scenery(kind, v) { const k = kind + theme + v; let s = sprites.get(k); if (s) return s; const m = new R3.Model(); SCN[kind](m, theme, v); const b = [-22, -54, 40, 20]; s = { c: R3.render(m, { box: b, scale: SS }), x: b[0], y: b[1], w: 62, h: 74 }; sprites.set(k, s); return s; }
   // Things a harvester sets out to split logs: block, growing wood pile, and the basket taken off their back
@@ -78,13 +92,14 @@ const View = (() => {
       M[id](m, { w: 0, a: -1, t: .2, carry: null, female });
       const c = U[id].cls, r = big(U[id]) ? 27 : c === 'cav' ? 25 : c === 'scout' || c === 'bomb' ? 14 : 15;
       const y = big(U[id]) ? -14 : c === 'cav' ? -20 : c === 'scout' || c === 'bomb' ? -10 : -14;
-      o = U[id].tools ? { portrait: true, yaw: 1.19, box: [-9, -29, 11, -9] } : id === 'swordsman' ? { portrait: true, yaw: 1.02, box: [-15.5, -39, 13.5, -11.5] } : U[id].moves ? { portrait: true, yaw: 1.12, box: [-12, -35, 14, -9] } : { yaw: .75, box: [-r + 1, y - r, r + 1, y + r] };
+      o = U[id].tools ? { portrait: true, yaw: 1.19, box: [-9, -29, 11, -9] } : id === 'swordsman' ? { portrait: true, yaw: 1.02, box: [-15.5, -39, 13.5, -11.5] } : id === 'crossbowman' ? { portrait: true, yaw: 1.05, box: [-9.5, -34, 9.5, -15] } : U[id].moves ? { portrait: true, yaw: 1.12, box: [-12, -35, 14, -9] } : { yaw: .75, box: [-r + 1, y - r, r + 1, y + r] };
     } else { (BM.any[id] || BM[f][id])(m, tier); const h = B[id].size * 16 + 8, up = id === 'tower' ? 18 : id === 'hall' ? 30 : 14; o = { box: [-h, -h - up, h + 2, h - up + 2] }; }
     o.scale = 88 / (o.box[2] - o.box[0]); o.team = TEAM_COLORS[color] || TEAM_COLORS[0]; o.shadow = false; o.canvas = true; const url = R3.render(m, o).toDataURL(); icons.set(k, url); return url;
   }
   function prewarm(g) { // most needed sprites first; the rest trickle in while you play
     const must = Fire.prep(), later = []; const seen = new Set();
-    for (const p of g.players) { const key = p.f + p.color; if (seen.has(key)) continue; seen.add(key); const F = FACTIONS[p.f]; for (const b of Object.keys(BM[p.f])) must.push(() => bldSprite(b, p.f, p.color)); later.push(() => bldSprite('hall', p.f, p.color, 2), () => bldSprite('hall', p.f, p.color, 3)); for (const s of [2, 3, 4]) must.push(() => bldSprite(F.grows ? 'sprout' : 'site', p.f, p.color, s));
+    for (const p of g.players) { const key = p.f + p.color; if (seen.has(key)) continue; seen.add(key); const F = FACTIONS[p.f]; for (const b of Object.keys(BM[p.f])) must.push(() => bldSprite(b, p.f, p.color)); later.push(() => bldSprite('hall', p.f, p.color, 2), () => bldSprite('hall', p.f, p.color, 3));
+      if (p.f === 'wick') for (const t of [1, 2, 3]) for (const q of WickHall.parts(t)) for (let i = 0; i < q.n; i++) (t === 1 ? must : later).push(() => partSprite(q, t, p.color, i)); for (const s of [2, 3, 4]) must.push(() => bldSprite(F.grows ? 'sprout' : 'site', p.f, p.color, s));
       F.units.concat(p.f === 'gloam' ? ['thrall'] : []).forEach((id, i) => {
         const d = U[id], Fw = d.moves ? wfOf(id) : WF, walk = Array.from({ length: d.moves ? Fw.w : d.tools ? strides : 6 }, (_, n) => 'w' + b36(n));
         const strikes = d.tools ? HF.flatMap((n, t) => Array.from({ length: n }, (_, q) => 'h' + t + q.toString(36)))
@@ -162,7 +177,7 @@ const View = (() => {
   function landing(co) {
     const F = rigOf(co.type).FALLS[co.n], q = co.t / FALL_T[co.n], a = co.dir * Math.PI / 4, ca = Math.cos(a), sa = Math.sin(a), at = (f, s) => [co.x + (f * ca - s * sa) * 1.26, co.y + (f * sa + s * ca) * 1.26], dust = ['#b49b74', '#8d7a5c', '#cdb891'];
     if (!co.thud && q >= F.thud) { co.thud = 1; for (const f of co.n ? [-4, -14, -20] : [4, 12, 20]) puff(...at(f, 0), 1, 6, dust, 46, .55, 3, 14, 6); }
-    if (!co.clang && q >= F.clang) { co.clang = 1; const p = at(co.n ? -12 : 14, co.n ? 24 : 18); puff(...p, 2, 4, '#fff1c4', 60, .22, 1.2); puff(...p, 1, 4, dust, 30, .4, 2.2, 10, 6); }
+    if (!co.clang && q >= F.clang) { co.clang = 1; const p = at(...(F.drop || (co.n ? [-12, 24] : [14, 18]))); puff(...p, 2, 4, '#fff1c4', 60, .22, 1.2); puff(...p, 1, 4, dust, 30, .4, 2.2, 10, 6); }
   }
   // Frames are drawn on demand within a small budget; until one is ready the nearest finished pose stands in
   function warriorSprite(type, color, dir, f, draw) {
@@ -176,7 +191,11 @@ const View = (() => {
   const sparks = [];
   function trail(c, u, x, y) {
     const R = rigOf(u.type), F = wfOf(u.type), sword = u.type === 'swordsman';
-    const mv = moveOf(u), ph = Math.min(1, ((blowPhase(u) * F.k | 0) + .5) / F.k), g = grow(u.d), a = u.dir * Math.PI / 4, ca = Math.cos(a), sa = Math.sin(a), pr = p => [x + (p[0] * ca - p[1] * sa) * g, y + (p[0] * sa + p[1] * ca) * g - p[2] * .75 * g];
+    const mv = moveOf(u), ph = blowTime(F, blowFrame(F, blowPhase(u))), g = grow(u.d), a = u.dir * Math.PI / 4, ca = Math.cos(a), sa = Math.sin(a), pr = p => [x + (p[0] * ca - p[1] * sa) * g, y + (p[0] * sa + p[1] * ca) * g - p[2] * .75 * g];
+    if (R === Crossbowman) { // the string snaps home: motes of straw and dust leave with the bolt
+      if (ph >= .5 && u.sparked !== u.combo) { u.sparked = u.combo; const q = R.muzzle(mv), k = [x + (q[0] * ca - q[1] * sa) * g, y + (q[0] * sa + q[1] * ca) * g]; puff(...k, q[2] * g, 4, ['#e6c673', '#cdb891'], 26, .35, 1.1, 8, 30); }
+      return;
+    }
     const at = t => R.solve(R.pose('blow', t, mv)), Mv = R.MOVES[mv], bash = Mv.bash, thrust = Mv.thrust, heavy = Mv.heavy;
     if (ph >= .5 && u.sparked !== u.combo) { // contact: sparks fly on along the swing or lunge, dust jumps from the planted boot
       u.sparked = u.combo; const S = at(.5);
@@ -227,6 +246,18 @@ const View = (() => {
   // Buildings catch fire below this share of their health; drawing lives in fire.js
   const BURN = .7, ruins = [];
 
+  // Bolts leave from the nose of the crossbow, not from the shooter's feet. Drawing only: the flight itself is the simulation's
+  function muzzleOf(s) {
+    const u = G.get(s.src); if (!u || u.type !== 'crossbowman') return null;
+    const p = Crossbowman.muzzle(moveOf(u)), g = grow(u.d), a = u.dir * Math.PI / 4, ca = Math.cos(a), sa = Math.sin(a);
+    return [(p[0] * ca - p[1] * sa) * g, (p[0] * sa + p[1] * ca) * g, p[2] * g];
+  }
+  function drawBolt(c, x, y, ang) {
+    c.save(); c.translate(x, y); c.rotate(ang); c.lineWidth = 2.6; c.strokeStyle = 'rgba(30,20,16,.75)'; c.beginPath(); c.moveTo(-13, 0); c.lineTo(0, 0); c.stroke();
+    c.lineWidth = 1.3; c.strokeStyle = '#c89a4e'; c.beginPath(); c.moveTo(-13, 0); c.lineTo(-2, 0); c.stroke(); c.fillStyle = '#f1e6c6'; c.fillRect(-13.5, -1.7, 4, 3.4);
+    c.fillStyle = '#dfe7ea'; c.beginPath(); c.moveTo(1.5, 0); c.lineTo(-3, -1.8); c.lineTo(-3, 1.8); c.fill(); c.restore();
+  }
+
   // ---------- frame
   function draw(c, cam, W, H, al, S) { // S: {me, sel:Set, hover, reveal, place, time}
     stamp++; const z = cam.z, me = S.me, n = G.n, x0 = cam.x, y0 = cam.y, x1 = x0 + W / z, y1 = y0 + H / z, time = S.time; c.setTransform(cam.d * z, 0, 0, cam.d * z, -x0 * z * cam.d, -y0 * z * cam.d); c.imageSmoothingEnabled = true; c.fillStyle = '#110d16'; c.fillRect(x0, y0, W / z, H / z);
@@ -246,7 +277,7 @@ const View = (() => {
       const a = Math.max(0, 1 - co.t / 2.6), f = Math.min(1, co.t * 4); c.save(); c.globalAlpha = a; c.translate(co.x, co.y - (co.air ? 33 * Math.max(0, 1 - co.t * 2) : 0)); c.rotate(f * 1.35); c.scale(1, 1 - f * .25); c.drawImage(co.s.c, co.s.x, co.s.y, co.s.w, co.s.h); c.restore(); }
     drawChips(c, false); const bars = [];
     for (const b of G.blds) { if (b.covered || !seesB(b, me) || b.x + b.size * 16 + 40 < x0 || b.x - b.size * 16 - 20 > x1 || b.y + b.size * 16 < y0 - 10 || b.y - b.size * 16 - 70 > y1) continue; const sel = S.sel.has(b.id); if (sel || S.hover === b.id) { const h = b.size * 16 + 2; c.strokeStyle = b.owner === me ? '#d9ffb0' : b.owner < 0 ? '#fff0c0' : '#ffb3a0'; c.lineWidth = 1.8; const q = 9; c.beginPath(); for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { c.moveTo(b.x + sx * h, b.y + sy * (h - q)); c.lineTo(b.x + sx * h, b.y + sy * h); c.lineTo(b.x + sx * (h - q), b.y + sy * h); } c.stroke(); }
-      const p = b.owner >= 0 ? G.players[b.owner] : null, key = b.y + b.size * 16 - 14; if (!b.done) put(bldSprite(p && FACTIONS[p.f].grows ? 'sprout' : 'site', p.f, p.color, b.size), b.x, b.y, key - .1); if (b.done || b.prog > .22) { const s = bldSprite(b.type, p ? p.f : '', p ? p.color : 0, b.tier); L.push({ s, x: b.x, y: b.y, k: key, clip: b.done ? 1 : (b.prog - .22) / .78, grow: b.grow && !b.done, fire: b.done && b.owner >= 0 && (b.hp < b.mhp * BURN || Fire.has(b.id)) && (b.vis || b.owner === me) ? b : null }); }
+      const p = b.owner >= 0 ? G.players[b.owner] : null, key = b.y + b.size * 16 - 14; if (!b.done) put(bldSprite(p && FACTIONS[p.f].grows ? 'sprout' : 'site', p.f, p.color, b.size), b.x, b.y, key - .1); if (b.done || b.prog > .22) { const s = bldSprite(b.type, p ? p.f : '', p ? p.color : 0, b.tier); L.push({ s, x: b.x, y: b.y, k: key, clip: b.done ? 1 : (b.prog - .22) / .78, grow: b.grow && !b.done, fire: b.done && b.owner >= 0 && (b.hp < b.mhp * BURN || Fire.has(b.id)) && (b.vis || b.owner === me) ? b : null, life: b.done && living(b) ? { tier: b.tier, color: p.color, t: time + b.id * 1.7, lit: b.vis || b.owner === me } : null }); }
       if (b.owner >= 0 && (sel || S.hover === b.id || b.hp < b.mhp * .98 || !b.done) && (b.vis || b.owner === me)) bars.push([b, b.x, b.y - b.size * 16 - 14, b.size * 11]); }
     for (const r of ruins) if (vis[Math.min(n * n - 1, (r.y / TILE | 0) * n + (r.x / TILE | 0))]) L.push({ ruin: r, x: r.x, y: r.y, k: r.y });
     const flyers = [];
@@ -269,8 +300,9 @@ const View = (() => {
       const rr = d.cls === 'heavy' || d.cls === 'siege' ? 17 : d.cls === 'cav' ? 15 : d.air ? 18 : 10, sel = S.sel.has(u.id), Z = d.air ? 33 + Math.sin(time * 2 + u.id) * 2 : 0; if (d.air) { c.fillStyle = 'rgba(14,12,26,.32)'; c.beginPath(); c.ellipse(x + 14, y + 4, 19, 12, 0, 0, 7); c.fill(); } if (sel || S.hover === u.id) ring(x, y + 1 - Z * .0, rr, rr * .72, u.owner === me);
       if (u.buffs.frenzy) { c.strokeStyle = 'rgba(255,96,70,.75)'; c.lineWidth = 2; c.beginPath(); c.ellipse(x, y + 1, rr + 2, rr * .72 + 2, 0, time * 6, time * 6 + 4); c.stroke(); } (d.air ? flyers : L).push({ s, x, y: y - Z, k: y, sh: u.shield > 0 ? rr : 0, arc: d.moves && f[0] === 'k' ? u : null }); if (sel || S.hover === u.id || u.hp < u.mhp * .98) bars.push([u, x, y - Z - (d.cls === 'heavy' || d.cls === 'cav' ? 46 : d.air ? 26 : d.cls === 'siege' ? 36 : 32), rr]); }
     putBlocks(L, (x, y) => x > x0 - 50 && x < x1 + 50 && y > y0 - 50 && y < y1 + 60 && (S.reveal || vis[Math.min(n * n - 1, (y / TILE | 0) * n + (x / TILE | 0))])); busy = made > 0; L.sort((a, b) => a.k - b.k);
-    const blit = o => { if (o.arc && o.arc.dir > 4) trail(c, o.arc, o.x, o.y); if (o.ruin) return Fire.ruin(c, o.ruin); const s = o.s; if (o.al !== undefined) { c.globalAlpha = Math.max(0, o.al); c.drawImage(s.c, o.x + s.x, o.y + s.y, s.w, s.h); c.globalAlpha = 1; return; } if (o.clip !== undefined && o.clip < 1) { if (o.grow) { const q = .3 + .7 * o.clip; c.drawImage(s.c, o.x + s.x * q, o.y + s.y * q + 10 * (1 - q), s.w * q, s.h * q); } else { const q = Math.max(.02, o.clip), h = s.c.height, top = Math.round(h * (1 - q)); c.drawImage(s.c, 0, top, s.c.width, h - top, o.x + s.x, o.y + s.y + top / SS, s.w, (h - top) / SS); } } else c.drawImage(s.c, o.x + s.x, o.y + s.y, s.w, s.h); if (o.arc && o.arc.dir <= 4) trail(c, o.arc, o.x, o.y); if (o.fire) Fire.building(c, s, o.x, o.y, o.fire.size, o.fire.id, 1 - o.fire.hp / (o.fire.mhp * BURN)); if (o.sh) { c.strokeStyle = 'rgba(160,232,255,.8)'; c.fillStyle = 'rgba(150,225,255,.16)'; c.lineWidth = 1.4; c.beginPath(); c.ellipse(o.x, o.y - 11, o.sh + 5, o.sh + 9, 0, 0, 7); c.fill(); c.stroke(); } }; for (const o of L) blit(o); for (const o of flyers.sort((a, b) => a.k - b.k)) blit(o);
-    for (const s of G.shots) { const f = Math.min(1, s.t / s.T), arc = s.splash ? Math.sin(f * 3.14) * Math.min(90, s.T * 60) : 0, sy = s.y - (s.z0 + (s.tz - s.z0) * f) * .75 - arc, ang = Math.atan2(s.ty - s.sy - (s.tz - s.z0) * .75, s.tx - s.sx); if (!vis[Math.min(n * n - 1, (s.y / TILE | 0) * n + (s.x / TILE | 0))]) continue;
+    const blit = o => { if (o.arc && o.arc.dir > 4) trail(c, o.arc, o.x, o.y); if (o.ruin) return Fire.ruin(c, o.ruin); const s = o.s; if (o.al !== undefined) { c.globalAlpha = Math.max(0, o.al); c.drawImage(s.c, o.x + s.x, o.y + s.y, s.w, s.h); c.globalAlpha = 1; return; } if (o.clip !== undefined && o.clip < 1) { if (o.grow) { const q = .3 + .7 * o.clip; c.drawImage(s.c, o.x + s.x * q, o.y + s.y * q + 10 * (1 - q), s.w * q, s.h * q); } else { const q = Math.max(.02, o.clip), h = s.c.height, top = Math.round(h * (1 - q)); c.drawImage(s.c, 0, top, s.c.width, h - top, o.x + s.x, o.y + s.y + top / SS, s.w, (h - top) / SS); } } else c.drawImage(s.c, o.x + s.x, o.y + s.y, s.w, s.h); if (o.arc && o.arc.dir <= 4) trail(c, o.arc, o.x, o.y); if (o.life) hallLife(c, o.x, o.y, o.life.tier, o.life.color, o.life.t, o.life.lit); if (o.fire) Fire.building(c, s, o.x, o.y, o.fire.size, o.fire.id, 1 - o.fire.hp / (o.fire.mhp * BURN)); if (o.sh) { c.strokeStyle = 'rgba(160,232,255,.8)'; c.fillStyle = 'rgba(150,225,255,.16)'; c.lineWidth = 1.4; c.beginPath(); c.ellipse(o.x, o.y - 11, o.sh + 5, o.sh + 9, 0, 0, 7); c.fill(); c.stroke(); } }; for (const o of L) blit(o); for (const o of flyers.sort((a, b) => a.k - b.k)) blit(o);
+    for (const s of G.shots) { const f = Math.min(1, s.t / s.T), arc = s.splash ? Math.sin(f * 3.14) * Math.min(90, s.T * 60) : 0, mz = s.muz === undefined ? s.muz = muzzleOf(s) : s.muz, sy = s.y - (s.z0 + (s.tz - s.z0) * f) * .75 - arc, ang = Math.atan2(s.ty - s.sy - (s.tz - s.z0) * .75, s.tx - s.sx); if (!vis[Math.min(n * n - 1, (s.y / TILE | 0) * n + (s.x / TILE | 0))]) continue;
+      if (mz) { const [ox, oy, oz] = mz, up = oz + (s.tz - oz) * f; drawBolt(c, s.x + ox * (1 - f), s.y + oy * (1 - f) - up * .75, Math.atan2(s.ty - s.sy - oy - (s.tz - oz) * .75, s.tx - s.sx - ox)); continue; }
       if (s.kind === 'arc') { c.strokeStyle = 'rgba(150,245,255,.9)'; c.lineWidth = 2; c.beginPath(); c.moveTo(s.sx, s.sy - 33); for (let i = 1; i < 6; i++) c.lineTo(s.sx + (s.tx - s.sx) * i / 6 + (Math.random() - .5) * 14, s.sy - 33 + (s.ty - s.sy + 25) * i / 6 + (Math.random() - .5) * 14); c.lineTo(s.tx, s.ty - 8); c.stroke(); } else if (s.kind === 'bolt' || s.kind === 'quill') { c.strokeStyle = s.kind === 'bolt' ? '#f3e3b4' : '#efe6cf'; c.lineWidth = 1.8; c.beginPath(); c.moveTo(s.x, sy); c.lineTo(s.x - Math.cos(ang) * 11, sy - Math.sin(ang) * 11); c.stroke(); } else { const q = { shell: ['#2b2526', 4.4], bile: ['#b4d43c', 4.6], spark: ['#ffe08a', 3], spore: ['#e36bd0', 3], dust: ['#e9d9a0', 3.4] }[s.kind]; c.fillStyle = q[0]; c.strokeStyle = 'rgba(20,14,20,.6)'; c.lineWidth = 1; c.beginPath(); c.arc(s.x, sy, q[1], 0, 7); c.fill(); c.stroke(); if (s.kind !== 'shell' && Math.random() < .5) puff(s.x, s.y, (s.y - sy) / .75, 1, q[0], 6, .3, 1.8, 2, 0); if (s.splash) { c.fillStyle = 'rgba(14,12,26,.3)'; c.beginPath(); c.ellipse(s.x, s.y, 5, 3, 0, 0, 7); c.fill(); } } }
     drawChips(c, true); drawSparks(c); for (const p of parts) { c.globalAlpha = Math.min(1, (p.l - p.t) / p.l * 1.6); c.fillStyle = p.c; const s = p.s * (p.g < 0 ? 1 + p.t : 1); c.beginPath(); c.arc(p.x, p.y - p.z * .75, s, 0, 7); c.fill(); } c.globalAlpha = 1; Fire.over(c, x0, y0, x1, y1);
     for (const f of fx) if (f.t < f.l) { const q = f.t / f.l; c.strokeStyle = `rgba(${f.c},${1 - q})`; c.lineWidth = 3.5 * (1 - q) + .5; c.beginPath(); c.ellipse(f.x, f.y, f.r * Math.sqrt(q), f.r * Math.sqrt(q) * .75, 0, 0, 7); c.stroke(); }
@@ -282,5 +314,5 @@ const View = (() => {
     c.imageSmoothingEnabled = true; if (!reveal) c.drawImage(fogC, 0, 0, cv.width, cv.height); for (const b of G.blds) if (b.owner >= 0 && seesB(b, me)) { c.fillStyle = TEAM_COLORS[G.players[b.owner].color][0]; c.fillRect(b.tx * s, b.ty * s, b.size * s, b.size * s); c.strokeStyle = 'rgba(0,0,0,.5)'; c.strokeRect(b.tx * s, b.ty * s, b.size * s, b.size * s); } for (const u of G.units) if (!u.hidden && seesU(u, me)) { c.fillStyle = u.owner === me ? '#f7ffe0' : TEAM_COLORS[G.players[u.owner].color][0]; const q = Math.max(2.4, s * 1.2); c.fillRect((u.tx + .5) * s - q / 2, (u.ty + .5) * s - q / 2, q, q); }
     const k = s / TILE; c.strokeStyle = '#fff4d0'; c.lineWidth = 1.5; c.strokeRect(cam.x * k, cam.y * k, W / cam.z * k, H / cam.z * k); for (const p of pings) { const a = 1 - p.t / 3; c.strokeStyle = `rgba(255,90,60,${a})`; c.lineWidth = 2.5; c.beginPath(); c.arc(p.x * k, p.y * k, 4 + (p.t * 14) % 16, 0, 7); c.stroke(); }
   }
-  return { init, prewarm, trickle, draw, drawMini, sight, fogStep, stepFx, event, icon, bldSprite, unitSprite, seesU, seesB, fx, isVis: i => vis[i], isExpl: i => expl[i] };
+  return { init, prewarm, trickle, draw, drawMini, sight, fogStep, stepFx, event, icon, hallLife, bldSprite, unitSprite, seesU, seesB, fx, isVis: i => vis[i], isExpl: i => expl[i] };
 })();
