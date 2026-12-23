@@ -9,7 +9,7 @@ const View = (() => {
   // Combos flow from one move into the next; against walls they favour heavy chops and cleaves
   const WF = { i: 30, w: 12, k: 16, d: 16 }, FALL_T = [1.3, 1.1], LIE = 7, b36 = n => n.toString(36);
   const COMBO = [0, 1, 2, 3, 1, 2, 0, 3, 0, 2], COMBO_B = [0, 0, 1, 0, 2];
-  const rigOf = type => type === 'swordsman' ? Swordsman : type === 'crossbowman' ? Crossbowman : type === 'knight' ? Knight : Warrior, fallT = co => (rigOf(co.type).FALL_T || FALL_T)[co.n], wfOf = type => rigOf(type).FRAMES || WF;
+  const rigOf = type => type === 'swordsman' ? Swordsman : type === 'crossbowman' ? Crossbowman : type === 'knight' ? Knight : type === 'thumper' ? Thumper : Warrior, fallT = co => (rigOf(co.type).FALL_T || FALL_T)[co.n], wfOf = type => rigOf(type).FRAMES || WF;
   const moveOf = u => { const R = rigOf(u.type), cb = R.COMBO_B || COMBO_B, c = R.COMBO || COMBO; if (u.vsAir && R.COMBO_A) return R.COMBO_A[u.combo % R.COMBO_A.length]; return u.vsB ? cb[u.combo % cb.length] : c[u.combo % c.length]; };
   // The simulation frees a fighter soon after the blow lands. Spread the follow-through over the whole
   // cooldown instead, so the weapon is drawn back under its own weight rather than freezing between blows.
@@ -21,7 +21,15 @@ const View = (() => {
   const blowFrame = (F, a) => { const p = F.pre || F.k / 2; return Math.min(F.k - 1, a < .5 ? a * 2 * p | 0 : p + (a - .5) * 2 * (F.k - p) | 0); };
   const blowTime = (F, n) => { const p = F.pre || F.k / 2; return n < p ? (n + .5) / p / 2 : .5 + (n - p + .5) / (F.k - p) / 2; };
   function warriorFrame(u, time) {
-    const F = wfOf(u.type), R = rigOf(u.type), a = blowPhase(u); if (a >= 0) return 'k' + moveOf(u) + b36(blowFrame(F, a));
+    const F = wfOf(u.type), R = rigOf(u.type), a = blowPhase(u);
+    if (F.p) {
+      // Play the packing steps backwards on arrival, even if the crew immediately fires.
+      const dt = G.time - (u.haulTime ?? G.time); u.haulTime = G.time;
+      u.haul = Math.max(0, Math.min(1, (u.haul ?? +u.moving) + dt * (u.moving ? 2.8 : a >= 0 ? -5.8 : -3.1)));
+      if (u.moving) u.packedAfter = u.combo;
+      if (u.haul > 0 && u.haul < 1) return 'p' + b36(Math.round(u.haul * (F.p - 1)));
+    }
+    if (a >= 0 && (!F.p || u.packedAfter !== u.combo)) return 'k' + moveOf(u) + b36(blowFrame(F, a));
     if (u.moving) return 'w' + b36(Math.floor((u.anim / (R.STRIDE * 4 * grow(u.d)) + u.id * .37) * F.w) % F.w);
     return 'i' + b36(Math.floor((time / (R.IDLE_T || (u.type === 'swordsman' ? 4.8 : 4.2)) + u.id * .37) * F.i) % F.i);
   }
@@ -38,6 +46,7 @@ const View = (() => {
     return 'i' + breaths[Math.floor(time * 2.7 + u.id * 3) % breaths.length] + cargo;
   }
   function poseOf(f, d) {
+    if (f[0] === 'p') return { act: 'pack', t: parseInt(f[1], 36) / (wfOf(d.id).p - 1) };
     if (f[0] === 'h') return { w: 0, tool: +f[1], a: parseInt(f[2], 36) / HF[f[1]], t: 0, carry: null };
     if (d.moves) { const F = wfOf(d.id), n = parseInt(f[f.length - 1], 36), t = n / F[f[0]]; return f[0] === 'k' ? { act: 'blow', n: +f[1], t: blowTime(F, n) } : f[0] === 'd' ? { act: 'fall', n: +f[1], t: n / (F.d - 1) } : { act: f[0] === 'w' ? 'walk' : 'idle', t }; }
     const n = +f[1] || 0, carry = f[2] ? +f[2] : null;
@@ -53,20 +62,24 @@ const View = (() => {
     const k = unitKey(type, color, dir, female) + frame; let s = sprites.get(k); if (s) return s; const d = U[type], g = grow(d), b = big(d) ? [-50, -70, 78, 40] : type === 'knight' ? (frame[0] === 'd' ? [-72, -84, 92, 62] : [-52, -82, 84, 48]) : d.cls === 'cav' ? [-46, -64, 70, 40] : type === 'swordsman' ? [-56, -64, 74, 50] : type === 'crossbowman' ? [-56, -56, 66, 52] : d.moves ? [-46, -56, 64, 46] : [-40, -52, 60, 38];
     const m = new R3.Model(); M[type](m, { ...poseOf(frame, d), female }); const c = R3.render(m, { yaw: dir * Math.PI / 4, box: b, scale: SS * g, team: TEAM_COLORS[color], shadow: !d.air, crop: true }); s = { c: c.c, x: b[0] * g + c.px / SS, y: b[1] * g + c.py / SS, w: c.w / SS, h: c.h / SS }; sprites.set(k, s); return s;
   }
-  function bldSprite(type, f, color, tier = 1) {
-    const k = 'b' + type + f + color + tier; let s = sprites.get(k); if (s) return s; const m = new R3.Model(), any = BM.any[type]; let size = B[type] ? B[type].size : tier; if (any) any(m, tier); else BM[f][type](m, tier, true); const h = size * 16, b = [-h - 14, -h - 64, h + (type === 'hall' && f === 'wick' ? 58 : 34), h + 10];
+  function bldSprite(type, f, color, tier = 1, stage) {
+    const k = 'b' + type + f + color + tier + (stage === undefined ? '' : ':stage' + stage);
+    let s = sprites.get(k); if (s) return s;
+    const m = new R3.Model(), any = BM.any[type], size = B[type] ? B[type].size : tier;
+    if (any) any(m, tier); else BM[f][type](m, tier, true, stage);
+    const h = size * 16, b = [-h - 14, -h - 64, h + (f === 'wick' && WickTown[type] ? (type === 'barracks' ? 76 : 58) : 34), h + 10];
     const c = R3.render(m, { box: b, scale: SS, team: TEAM_COLORS[color] || TEAM_COLORS[0] }); s = { c, x: b[0], y: b[1], w: b[2] - b[0], h: b[3] - b[1] }; sprites.set(k, s); return s;
   }
-  // Moving pieces of the Concord hall: small looping sprites laid over the still building
-  const living = b => b.type === 'hall' && b.owner >= 0 && G.players[b.owner].f === 'wick';
+  // Moving pieces of Concord buildings: small looping sprites laid over the still building
+  const living = b => WickTown[b.type] && b.owner >= 0 && G.players[b.owner].f === 'wick';
   function partSprite(p, tier, color, n) {
-    const k = 'a' + p.id + tier + ':' + color + ':' + n; let s = sprites.get(k); if (s) return s; const m = new R3.Model(), b = p.box(tier); p.build(m, tier, n / p.n);
+    const k = 'a' + (p.of ? p.of + p.id : p.id + tier) + ':' + color + ':' + n; let s = sprites.get(k); if (s) return s; const m = new R3.Model(), b = p.box(tier); p.build(m, tier, n / p.n);
     const c = R3.render(m, { box: b, scale: SS, team: TEAM_COLORS[color], shadow: !!p.shadow, crop: true }); s = { c: c.c, x: b[0] + c.px / SS, y: b[1] + c.py / SS, w: c.w / SS, h: c.h / SS }; sprites.set(k, s); return s;
   }
-  // Fires and lamps are out while the hall is only remembered through the fog
-  function hallLife(c, x, y, tier, color, time, lit) {
-    for (const p of WickHall.parts(tier)) { const s = partSprite(p, tier, color, lit ? Math.floor(time * p.fps) % p.n : 0); c.drawImage(s.c, x + s.x, y + s.y, s.w, s.h); }
-    if (!lit) return; WickHall.FIRES.forEach(([fx, fy], i) => Fire.hearth(c, x + fx, y + fy - .5, 10, i * 7 + 3)); WickHall.LANTERNS.forEach(([lx, ly, lz], i) => Fire.lamp(c, x + lx, y + ly - lz * .75, 13, .5, i * 5 + 1));
+  // Fires and lamps are out while a building is only remembered through the fog
+  function townLife(c, type, x, y, tier, color, time, lit, busy = false, seed = 0) {
+    const W = WickTown[type]; for (const p of W.parts(tier)) { const s = partSprite(p, tier, color, lit && (busy || !p.busy) ? Math.floor(time * p.fps) % p.n : 0); c.drawImage(s.c, x + s.x, y + s.y, s.w, s.h); }
+    if (!lit) return; W.FIRES.forEach(([fx, fy, h = 10], i) => Fire.hearth(c, x + fx, y + fy - .5, h, i * 7 + 3 + seed)); W.LANTERNS.forEach(([lx, ly, lz], i) => Fire.lamp(c, x + lx, y + ly - lz * .75, 13, .5, i * 5 + 1 + seed)); for (const [sx, sy, sz] of W.SMOKE || []) Fire.chimney(x + sx, y + sy, sz * .75);
   }
   function scenery(kind, v) { const k = kind + theme + v; let s = sprites.get(k); if (s) return s; const m = new R3.Model(); SCN[kind](m, theme, v); const b = [-22, -54, 40, 20]; s = { c: R3.render(m, { box: b, scale: SS }), x: b[0], y: b[1], w: 62, h: 74 }; sprites.set(k, s); return s; }
   // Things a harvester sets out to split logs: block, growing wood pile, and the basket taken off their back
@@ -92,19 +105,22 @@ const View = (() => {
       M[id](m, { w: 0, a: -1, t: .2, carry: null, female });
       const c = U[id].cls, r = big(U[id]) ? 27 : c === 'cav' ? 25 : c === 'scout' || c === 'bomb' ? 14 : 15;
       const y = big(U[id]) ? -14 : c === 'cav' ? -20 : c === 'scout' || c === 'bomb' ? -10 : -14;
-      o = U[id].tools ? { portrait: true, yaw: 1.19, box: [-9, -29, 11, -9] } : id === 'swordsman' ? { portrait: true, yaw: 1.02, box: [-15.5, -39, 13.5, -11.5] } : id === 'knight' ? { portrait: true, yaw: .72, box: [-21, -58, 27, -10] } : id === 'crossbowman' ? { portrait: true, yaw: 1.05, box: [-9.5, -34, 9.5, -15] } : U[id].moves ? { portrait: true, yaw: 1.12, box: [-12, -35, 14, -9] } : { yaw: .75, box: [-r + 1, y - r, r + 1, y + r] };
+      o = id === 'thumper' ? { portrait: true, yaw: 1.16, box: [-28, -43, 26, 11] } : U[id].tools ? { portrait: true, yaw: 1.19, box: [-9, -29, 11, -9] } : id === 'swordsman' ? { portrait: true, yaw: 1.02, box: [-15.5, -39, 13.5, -11.5] } : id === 'knight' ? { portrait: true, yaw: .72, box: [-21, -58, 27, -10] } : id === 'crossbowman' ? { portrait: true, yaw: 1.05, box: [-9.5, -34, 9.5, -15] } : U[id].moves ? { portrait: true, yaw: 1.12, box: [-12, -35, 14, -9] } : { yaw: .75, box: [-r + 1, y - r, r + 1, y + r] };
     } else { (BM.any[id] || BM[f][id])(m, tier); const h = B[id].size * 16 + 8, up = id === 'tower' ? 18 : id === 'hall' ? 30 : 14; o = { box: [-h, -h - up, h + 2, h - up + 2] }; }
     o.scale = 88 / (o.box[2] - o.box[0]); o.team = TEAM_COLORS[color] || TEAM_COLORS[0]; o.shadow = false; o.canvas = true; const url = R3.render(m, o).toDataURL(); icons.set(k, url); return url;
   }
   function prewarm(g) { // most needed sprites first; the rest trickle in while you play
     const must = Fire.prep(), later = []; const seen = new Set();
-    for (const p of g.players) { const key = p.f + p.color; if (seen.has(key)) continue; seen.add(key); const F = FACTIONS[p.f]; for (const b of Object.keys(BM[p.f])) must.push(() => bldSprite(b, p.f, p.color)); later.push(() => bldSprite('hall', p.f, p.color, 2), () => bldSprite('hall', p.f, p.color, 3));
-      if (p.f === 'wick') for (const t of [1, 2, 3]) for (const q of WickHall.parts(t)) for (let i = 0; i < q.n; i++) (t === 1 ? must : later).push(() => partSprite(q, t, p.color, i)); for (const s of [2, 3, 4]) must.push(() => bldSprite(F.grows ? 'sprout' : 'site', p.f, p.color, s));
+    for (const p of g.players) { const key = p.f + p.color; if (seen.has(key)) continue; seen.add(key); const F = FACTIONS[p.f]; for (const b of Object.keys(BM[p.f])) must.push(() => bldSprite(b, p.f, p.color)); if (p.f === 'wick') later.push(() => bldSprite('farm', p.f, p.color, 2)); later.push(() => bldSprite('hall', p.f, p.color, 2), () => bldSprite('hall', p.f, p.color, 3));
+      if (p.f === 'wick') for (const t of [1, 2, 3]) for (const q of WickHall.parts(t)) for (let i = 0; i < q.n; i++) (t === 1 ? must : later).push(() => partSprite(q, t, p.color, i));
+      if (p.f === 'wick') for (const w of ['farm', 'barracks']) for (const q of WickTown[w].parts(2)) for (let i = 0; i < q.n; i++) later.push(() => partSprite(q, 1, p.color, i));
+      for (const s of [2, 3, 4]) must.push(() => bldSprite(F.grows ? 'sprout' : 'site', p.f, p.color, s));
       F.units.concat(p.f === 'gloam' ? ['thrall'] : []).forEach((id, i) => {
         const d = U[id], Fw = d.moves ? wfOf(id) : WF, walk = Array.from({ length: d.moves ? Fw.w : d.tools ? strides : 6 }, (_, n) => 'w' + b36(n));
         const strikes = d.tools ? HF.flatMap((n, t) => Array.from({ length: n }, (_, q) => 'h' + t + q.toString(36)))
           : d.moves ? [...Array.from({ length: d.moves * Fw.k }, (_, q) => 'k' + (q / Fw.k | 0) + b36(q % Fw.k)), ...Array.from({ length: 2 * Fw.d }, (_, q) => 'd' + (q / Fw.d | 0) + b36(q % Fw.d))] : ['a0', 'a1', 'a2', 'a3', 'a4', 'a5'];
         const extra = d.tools ? ['i1', 'i2', 'i3', 'i4', ...[0, 1, 2].flatMap(c => walk.map(w => w + c))] : d.moves ? Array.from({ length: Fw.i - 1 }, (_, n) => 'i' + b36(n + 1)) : [];
+        if (Fw.p) for (let q = 0; q < Fw.p; q++) extra.push('p' + b36(q));
         for (const fr of ['i0', ...walk, ...extra, ...strikes]) for (let dir = 0; dir < 8; dir++) {
           const jobs = i === 0 && (fr === 'i0' || walk.includes(fr)) ? must : later;
           jobs.push(() => unitSprite(id, p.color, dir, fr));
@@ -167,10 +183,20 @@ const View = (() => {
       case 'splat': case 'burst': fx.push({ k: 'ring', x, y, t: 0, l: .4, r: 56, c: '200,226,90' }); puff(x, y, 10, 24, ['#b4d43c', '#dcec7a', '#7d9a2c'], 110, .6, 3.4, 60, 100); stains.push({ x, y, r: 26, c: '92,112,30', t: 0 }); break;
       case 'die': { if (!vis[(y / TILE | 0) * G.n + (x / TILE | 0)]) break; if (U[e.unit].moves) { const n = Math.random() < .5 ? 1 : 0; corpses.push({ n, key: unitKey(e.unit, G.players[e.owner].color, e.dir), type: e.unit, color: G.players[e.owner].color, dir: e.dir, x, y, t: 0, life: LIE }); puff(x, y, 18, 5, ['#fff1c4', '#c99a3c'], 60, .3, 1.6); stains.push({ x: x + Math.cos(e.dir * Math.PI / 4) * (n ? -10 : 12), y: y + Math.sin(e.dir * Math.PI / 4) * (n ? -10 : 12), r: 15, c: '88,30,26', t: -fallT({ type: e.unit, n }) * .8 }); break; }
         corpses.push({ s: unitSprite(e.unit, G.players[e.owner].color, e.dir, 'i0', e.female), x, y, t: 0, life: 2.6, air: e.air }); puff(x, y, 12, 8, G.players[e.owner].f === 'gloam' ? ['#6f8a3a', '#8b5a3a', '#d8c9a3'] : ['#c99a3c', '#7a2f28', '#e6d9b8'], 50, .6, 2.2); if (!e.air) stains.push({ x, y, r: 11, c: G.players[e.owner].f === 'gloam' ? '62,72,24' : '88,30,26', t: 0 }); break; }
+      case 'income': puff(x + 29, y + 21, 8, 7, ['#ffd27a', '#ffb14a', '#fff3cf'], 30, .6, 1.5, 34, 60); break;
       case 'collapse': puff(x, y, 14, 46, ['#8d8276', '#b0a392', '#5a5350'], e.size * 34, 1.1, 6, 46, 30); if (e.owner !== undefined) { ruins.push({ x, y, size: e.size, seed: (x * 7 + y) | 0, t: 0, l: 7 + e.size * 2 }); if (vis[(y / TILE | 0) * G.n + (x / TILE | 0)]) Fire.blast(x, y, e.size); puff(x, y, 20, 7 * e.size, ['#4a3a30', '#6f5a48', '#2b2220'], e.size * 46, 1.2, 3, 130, 220); fx.push({ k: 'ring', x, y, t: 0, l: .5, r: e.size * 26, c: '255,180,90' }); } stains.push({ x, y, r: e.size * 18, c: '34,26,22', t: 0 }); break;
       case 'place': puff(x, y, 2, 16, '#b49b74', 60, .6, 4, 16); break;
       case 'spell': { const c = { mend: ['#ffe9a3', '255,233,163'], aegis: ['#9fe6ff', '150,225,255'], flare: ['#fff3c0', '255,240,170'], frenzy: ['#ff7a5c', '255,110,80'], rot: ['#a9c23c', '160,190,60'], raise: ['#e36bd0', '227,107,208'] }[e.s]; fx.push({ k: 'ring', x, y, t: 0, l: e.r > 1 ? .6 : .45, r: Math.max(20, e.r * TILE), c: c[1], see: e.s === 'flare' ? 5 : 0 }); puff(x, y, 6, e.r > 1 ? 40 : 12, c[0], Math.max(24, e.r * 50), .8, 2.4, 50, 10); break; }
-      case 'shot': if (e.kind === 'shell') { puff(x, y, 26, 8, ['#d9d2c6', '#9a928a'], 30, .7, 4, 30, -10); } break;
+      case 'shot': if (e.kind === 'shell') {
+        const [dx, dy, h] = shellOffset(e.dir), mx = x + dx, my = y + dy;
+        puff(mx, my, h, 7, ['#ffb02e', '#ffe895', '#fff5df'], 46, .16, 3.3, 44, 28);
+        puff(mx + dx * .58, my + dy * .58, h + 4, 10, ['#dad1b96a', '#aaa39778', '#736e6966'], 26, .72, 3.5, 25, -8);
+        puff(x - dx, y - dy, 2, 8, ['#ba946e7a', '#dfc79a7a'], 40, .45, 2.6, 12, 14);
+        for (let i = 0; i < 10 && sparks.length < 220; i++) {
+          const speed = 6 + Math.random() * 12;
+          sparks.push({ x: mx, y: my - .75 * h, vx: dx * speed + 80 * (Math.random() - .5), vy: dy * speed - 50 - Math.random() * 76, t: 0, l: .13 + .18 * Math.random() });
+        }
+      } break;
     }
   }
   // Dust when a falling fighter's body and then the loose weapon reach the ground
@@ -246,8 +272,27 @@ const View = (() => {
   // Buildings catch fire below this share of their health; drawing lives in fire.js
   const BURN = .7, ruins = [];
 
-  // Bolts leave from the nose of the crossbow, not from the shooter's feet. Drawing only: the flight itself is the simulation's
+  // Visual launch offsets decay to zero at the simulation impact point.
+  function shellOffset(dir) {
+    const a = dir * Math.PI / 4, [x, , z] = Thumper.muzzle();
+    return [x * Math.cos(a), x * Math.sin(a), z];
+  }
+  function drawShell(c, s, f, arc, [dx, dy, h]) {
+    const x = s.x + dx * (1 - f), y = s.y + dy * (1 - f), top = y - (h + (s.tz - h) * f) * .75 - arc;
+    c.fillStyle = 'rgba(14,12,26,.32)'; c.beginPath(); c.ellipse(x, y, 5, 3, 0, 0, 7); c.fill();
+    const flash = 1 - s.t / .16;
+    if (flash > 0) {
+      const X = s.sx + dx, Y = s.sy + dy - h * .75, r = 20 * flash + 4;
+      const glow = c.createRadialGradient(X, Y, 0, X, Y, r);
+      glow.addColorStop(0, '#fff9cc'); glow.addColorStop(.35, '#ffb433cf'); glow.addColorStop(1, '#ff660000');
+      c.fillStyle = glow; c.fillRect(X - r, Y - r, r * 2, r * 2);
+    }
+    const ball = c.createRadialGradient(x - 1.65, top - 1.8, .1, x, top, 4.4);
+    ball.addColorStop(0, '#dbcfb5'); ball.addColorStop(.31, '#666573'); ball.addColorStop(1, '#1c171d');
+    c.fillStyle = ball; c.strokeStyle = '#15121c'; c.lineWidth = 1; c.beginPath(); c.arc(x, top, 4.4, 0, 7); c.fill(); c.stroke();
+  }
   function muzzleOf(s) {
+    if (s.kind === 'shell') return shellOffset(s.dir);
     const u = G.get(s.src); if (!u || u.type !== 'crossbowman') return null;
     const p = Crossbowman.muzzle(moveOf(u)), g = grow(u.d), a = u.dir * Math.PI / 4, ca = Math.cos(a), sa = Math.sin(a);
     return [(p[0] * ca - p[1] * sa) * g, (p[0] * sa + p[1] * ca) * g, p[2] * g];
@@ -277,8 +322,24 @@ const View = (() => {
       const a = Math.max(0, 1 - co.t / 2.6), f = Math.min(1, co.t * 4); c.save(); c.globalAlpha = a; c.translate(co.x, co.y - (co.air ? 33 * Math.max(0, 1 - co.t * 2) : 0)); c.rotate(f * 1.35); c.scale(1, 1 - f * .25); c.drawImage(co.s.c, co.s.x, co.s.y, co.s.w, co.s.h); c.restore(); }
     drawChips(c, false); const bars = [];
     for (const b of G.blds) { if (b.covered || !seesB(b, me) || b.x + b.size * 16 + 40 < x0 || b.x - b.size * 16 - 20 > x1 || b.y + b.size * 16 < y0 - 10 || b.y - b.size * 16 - 70 > y1) continue; const sel = S.sel.has(b.id); if (sel || S.hover === b.id) { const h = b.size * 16 + 2; c.strokeStyle = b.owner === me ? '#d9ffb0' : b.owner < 0 ? '#fff0c0' : '#ffb3a0'; c.lineWidth = 1.8; const q = 9; c.beginPath(); for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { c.moveTo(b.x + sx * h, b.y + sy * (h - q)); c.lineTo(b.x + sx * h, b.y + sy * h); c.lineTo(b.x + sx * (h - q), b.y + sy * h); } c.stroke(); }
-      const p = b.owner >= 0 ? G.players[b.owner] : null, key = b.y + b.size * 16 - 14; if (!b.done) put(bldSprite(p && FACTIONS[p.f].grows ? 'sprout' : 'site', p.f, p.color, b.size), b.x, b.y, key - .1); if (b.done || b.prog > .22) { const s = bldSprite(b.type, p ? p.f : '', p ? p.color : 0, b.tier); L.push({ s, x: b.x, y: b.y, k: key, clip: b.done ? 1 : (b.prog - .22) / .78, grow: b.grow && !b.done, fire: b.done && b.owner >= 0 && (b.hp < b.mhp * BURN || Fire.has(b.id)) && (b.vis || b.owner === me) ? b : null, life: b.done && living(b) ? { tier: b.tier, color: p.color, t: time + b.id * 1.7, lit: b.vis || b.owner === me } : null }); }
-      if (b.owner >= 0 && (sel || S.hover === b.id || b.hp < b.mhp * .98 || !b.done) && (b.vis || b.owner === me)) bars.push([b, b.x, b.y - b.size * 16 - 14, b.size * 11]); }
+      const p = b.owner >= 0 ? G.players[b.owner] : null, key = b.y + b.size * 16 - 14;
+      const granary = b.type === 'farm' && p && p.f === 'wick';
+      const stage = granary && !b.done ? Math.min(3, Math.floor(b.prog * 4)) : undefined;
+      if (stage !== undefined) {
+        put(bldSprite(b.type, p.f, p.color, b.tier, stage), b.x, b.y, key);
+        if (stage >= 2) {
+          const load = WickTown.farm.hoist, frame = Math.min(load.n - 1, Math.floor((b.prog * 4 - stage) * load.n));
+          put(partSprite(load, stage, p.color, frame), b.x, b.y, key + .01);
+        }
+      } else {
+        if (!b.done) put(bldSprite(p && FACTIONS[p.f].grows ? 'sprout' : 'site', p.f, p.color, b.size), b.x, b.y, key - .1);
+        if (b.done || b.prog > .22) { const s = bldSprite(b.type, p ? p.f : '', p ? p.color : 0, b.tier); L.push({ s, x: b.x, y: b.y, k: key, clip: b.done ? 1 : (b.prog - .22) / .78, grow: b.grow && !b.done, fire: b.done && b.owner >= 0 && (b.hp < b.mhp * BURN || Fire.has(b.id)) && (b.vis || b.owner === me) ? b : null, life: b.done && living(b) ? { type: b.type, tier: b.tier, color: p.color, t: time + b.id * 1.7, lit: b.vis || b.owner === me, busy: b.owner === me && b.q && b.q.length > 0, seed: b.id % 50 } : null }); }
+      }
+      if (b.owner >= 0 && (sel || S.hover === b.id || b.hp < b.mhp * .98 || !b.done) && (b.vis || b.owner === me)) {
+        const height = granary ? WickTown.farm.buildHeights[stage] ?? (b.tier > 1 ? 79 : 69) : b.size * 16 + 14;
+        bars.push([b, b.x, b.y - height, b.size * 11]);
+      }
+    }
     for (const r of ruins) if (vis[Math.min(n * n - 1, (r.y / TILE | 0) * n + (r.x / TILE | 0))]) L.push({ ruin: r, x: r.x, y: r.y, k: r.y });
     const flyers = [];
     for (const u of G.units) { if (u.hidden || !seesU(u, me)) continue; const x = u.px + (u.x - u.px) * al, y = u.py + (u.y - u.py) * al; u.vx = x; u.vy = y; if (x < x0 - 60 || x > x1 + 60 || y < y0 - 40 || y > y1 + 90) continue; const d = u.d, col = G.players[u.owner].color, ca = u.carry ? u.carry.r : '';
@@ -298,15 +359,22 @@ const View = (() => {
         }
       }
       const rr = d.cls === 'heavy' || d.cls === 'siege' ? 17 : d.cls === 'cav' ? 15 : d.air ? 18 : 10, sel = S.sel.has(u.id), Z = d.air ? 33 + Math.sin(time * 2 + u.id) * 2 : 0; if (d.air) { c.fillStyle = 'rgba(14,12,26,.32)'; c.beginPath(); c.ellipse(x + 14, y + 4, 19, 12, 0, 0, 7); c.fill(); } if (sel || S.hover === u.id) ring(x, y + 1 - Z * .0, rr, rr * .72, u.owner === me);
-      if (u.buffs.frenzy) { c.strokeStyle = 'rgba(255,96,70,.75)'; c.lineWidth = 2; c.beginPath(); c.ellipse(x, y + 1, rr + 2, rr * .72 + 2, 0, time * 6, time * 6 + 4); c.stroke(); } (d.air ? flyers : L).push({ s, x, y: y - Z, k: y, sh: u.shield > 0 ? rr : 0, arc: d.moves && f[0] === 'k' ? u : null }); if (sel || S.hover === u.id || u.hp < u.mhp * .98) bars.push([u, x, y - Z - (d.cls === 'heavy' || d.cls === 'cav' ? 46 : d.air ? 26 : d.cls === 'siege' ? 36 : 32), rr]); }
+      if (u.buffs.frenzy) { c.strokeStyle = 'rgba(255,96,70,.75)'; c.lineWidth = 2; c.beginPath(); c.ellipse(x, y + 1, rr + 2, rr * .72 + 2, 0, time * 6, time * 6 + 4); c.stroke(); }
+      (d.air ? flyers : L).push({ s, x, y: y - Z, k: y, sh: u.shield > 0 ? rr : 0, arc: d.moves && f[0] === 'k' && d.proj !== 'shell' ? u : null });
+      if (sel || S.hover === u.id || u.hp < u.mhp * .98) bars.push([u, x, y - Z - (u.type === 'thumper' ? 57 : d.cls === 'heavy' || d.cls === 'cav' ? 46 : d.air ? 26 : d.cls === 'siege' ? 36 : 32), rr]); }
     putBlocks(L, (x, y) => x > x0 - 50 && x < x1 + 50 && y > y0 - 50 && y < y1 + 60 && (S.reveal || vis[Math.min(n * n - 1, (y / TILE | 0) * n + (x / TILE | 0))])); busy = made > 0; L.sort((a, b) => a.k - b.k);
-    const blit = o => { if (o.arc && o.arc.dir > 4) trail(c, o.arc, o.x, o.y); if (o.ruin) return Fire.ruin(c, o.ruin); const s = o.s; if (o.al !== undefined) { c.globalAlpha = Math.max(0, o.al); c.drawImage(s.c, o.x + s.x, o.y + s.y, s.w, s.h); c.globalAlpha = 1; return; } if (o.clip !== undefined && o.clip < 1) { if (o.grow) { const q = .3 + .7 * o.clip; c.drawImage(s.c, o.x + s.x * q, o.y + s.y * q + 10 * (1 - q), s.w * q, s.h * q); } else { const q = Math.max(.02, o.clip), h = s.c.height, top = Math.round(h * (1 - q)); c.drawImage(s.c, 0, top, s.c.width, h - top, o.x + s.x, o.y + s.y + top / SS, s.w, (h - top) / SS); } } else c.drawImage(s.c, o.x + s.x, o.y + s.y, s.w, s.h); if (o.arc && o.arc.dir <= 4) trail(c, o.arc, o.x, o.y); if (o.life) hallLife(c, o.x, o.y, o.life.tier, o.life.color, o.life.t, o.life.lit); if (o.fire) Fire.building(c, s, o.x, o.y, o.fire.size, o.fire.id, 1 - o.fire.hp / (o.fire.mhp * BURN)); if (o.sh) { c.strokeStyle = 'rgba(160,232,255,.8)'; c.fillStyle = 'rgba(150,225,255,.16)'; c.lineWidth = 1.4; c.beginPath(); c.ellipse(o.x, o.y - 11, o.sh + 5, o.sh + 9, 0, 0, 7); c.fill(); c.stroke(); } }; for (const o of L) blit(o); for (const o of flyers.sort((a, b) => a.k - b.k)) blit(o);
+    const blit = o => { if (o.arc && o.arc.dir > 4) trail(c, o.arc, o.x, o.y); if (o.ruin) return Fire.ruin(c, o.ruin); const s = o.s; if (o.al !== undefined) { c.globalAlpha = Math.max(0, o.al); c.drawImage(s.c, o.x + s.x, o.y + s.y, s.w, s.h); c.globalAlpha = 1; return; } if (o.clip !== undefined && o.clip < 1) { if (o.grow) { const q = .3 + .7 * o.clip; c.drawImage(s.c, o.x + s.x * q, o.y + s.y * q + 10 * (1 - q), s.w * q, s.h * q); } else { const q = Math.max(.02, o.clip), h = s.c.height, top = Math.round(h * (1 - q)); c.drawImage(s.c, 0, top, s.c.width, h - top, o.x + s.x, o.y + s.y + top / SS, s.w, (h - top) / SS); } } else c.drawImage(s.c, o.x + s.x, o.y + s.y, s.w, s.h); if (o.arc && o.arc.dir <= 4) trail(c, o.arc, o.x, o.y); if (o.life) townLife(c, o.life.type, o.x, o.y, o.life.tier, o.life.color, o.life.t, o.life.lit, o.life.busy, o.life.seed); if (o.fire) Fire.building(c, s, o.x, o.y, o.fire.size, o.fire.id, 1 - o.fire.hp / (o.fire.mhp * BURN)); if (o.sh) { c.strokeStyle = 'rgba(160,232,255,.8)'; c.fillStyle = 'rgba(150,225,255,.16)'; c.lineWidth = 1.4; c.beginPath(); c.ellipse(o.x, o.y - 11, o.sh + 5, o.sh + 9, 0, 0, 7); c.fill(); c.stroke(); } }; for (const o of L) blit(o); for (const o of flyers.sort((a, b) => a.k - b.k)) blit(o);
     for (const s of G.shots) { const f = Math.min(1, s.t / s.T), arc = s.splash ? Math.sin(f * 3.14) * Math.min(90, s.T * 60) : 0, mz = s.muz === undefined ? s.muz = muzzleOf(s) : s.muz, sy = s.y - (s.z0 + (s.tz - s.z0) * f) * .75 - arc, ang = Math.atan2(s.ty - s.sy - (s.tz - s.z0) * .75, s.tx - s.sx); if (!vis[Math.min(n * n - 1, (s.y / TILE | 0) * n + (s.x / TILE | 0))]) continue;
+      if (s.kind === 'shell') { drawShell(c, s, f, arc, mz); continue; }
       if (mz) { const [ox, oy, oz] = mz, up = oz + (s.tz - oz) * f; drawBolt(c, s.x + ox * (1 - f), s.y + oy * (1 - f) - up * .75, Math.atan2(s.ty - s.sy - oy - (s.tz - oz) * .75, s.tx - s.sx - ox)); continue; }
       if (s.kind === 'arc') { c.strokeStyle = 'rgba(150,245,255,.9)'; c.lineWidth = 2; c.beginPath(); c.moveTo(s.sx, s.sy - 33); for (let i = 1; i < 6; i++) c.lineTo(s.sx + (s.tx - s.sx) * i / 6 + (Math.random() - .5) * 14, s.sy - 33 + (s.ty - s.sy + 25) * i / 6 + (Math.random() - .5) * 14); c.lineTo(s.tx, s.ty - 8); c.stroke(); } else if (s.kind === 'bolt' || s.kind === 'quill') { c.strokeStyle = s.kind === 'bolt' ? '#f3e3b4' : '#efe6cf'; c.lineWidth = 1.8; c.beginPath(); c.moveTo(s.x, sy); c.lineTo(s.x - Math.cos(ang) * 11, sy - Math.sin(ang) * 11); c.stroke(); } else { const q = { shell: ['#2b2526', 4.4], bile: ['#b4d43c', 4.6], spark: ['#ffe08a', 3], spore: ['#e36bd0', 3], dust: ['#e9d9a0', 3.4] }[s.kind]; c.fillStyle = q[0]; c.strokeStyle = 'rgba(20,14,20,.6)'; c.lineWidth = 1; c.beginPath(); c.arc(s.x, sy, q[1], 0, 7); c.fill(); c.stroke(); if (s.kind !== 'shell' && Math.random() < .5) puff(s.x, s.y, (s.y - sy) / .75, 1, q[0], 6, .3, 1.8, 2, 0); if (s.splash) { c.fillStyle = 'rgba(14,12,26,.3)'; c.beginPath(); c.ellipse(s.x, s.y, 5, 3, 0, 0, 7); c.fill(); } } }
     drawChips(c, true); drawSparks(c); for (const p of parts) { c.globalAlpha = Math.min(1, (p.l - p.t) / p.l * 1.6); c.fillStyle = p.c; const s = p.s * (p.g < 0 ? 1 + p.t : 1); c.beginPath(); c.arc(p.x, p.y - p.z * .75, s, 0, 7); c.fill(); } c.globalAlpha = 1; Fire.over(c, x0, y0, x1, y1);
-    for (const f of fx) if (f.t < f.l) { const q = f.t / f.l; c.strokeStyle = `rgba(${f.c},${1 - q})`; c.lineWidth = 3.5 * (1 - q) + .5; c.beginPath(); c.ellipse(f.x, f.y, f.r * Math.sqrt(q), f.r * Math.sqrt(q) * .75, 0, 0, 7); c.stroke(); }
+    for (const f of fx) if (f.t < f.l && !f.txt) { const q = f.t / f.l; c.strokeStyle = `rgba(${f.c},${1 - q})`; c.lineWidth = 3.5 * (1 - q) + .5; c.beginPath(); c.ellipse(f.x, f.y, f.r * Math.sqrt(q), f.r * Math.sqrt(q) * .75, 0, 0, 7); c.stroke(); }
     if (!S.reveal) { c.imageSmoothingEnabled = true; c.drawImage(fogC, 0, 0, n * TILE, n * TILE); }
+    for (const f of fx) if (f.txt && f.t < f.l) { // ore earned, rising from the building with its gem
+      const q = f.t / f.l, y = f.y - 20 * (1 - (1 - q) ** 2), s = Math.min(1, q * 7); c.save(); c.globalAlpha = Math.min(1, (1 - q) * 3); c.translate(f.x, y); c.scale(s, s); c.font = '700 15px Grenze, Georgia, serif'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.lineJoin = 'round'; c.lineWidth = 3.2; c.strokeStyle = 'rgba(28,18,16,.9)'; c.strokeText(f.txt, 1, 0); c.fillStyle = '#ffd98a'; c.fillText(f.txt, 1, 0);
+      c.beginPath(); c.moveTo(-6, -5.4); c.lineTo(-.8, 0); c.lineTo(-6, 5.4); c.lineTo(-11.2, 0); c.closePath(); c.lineWidth = 2; c.stroke(); c.fillStyle = '#ff9a3a'; c.fill(); c.fillStyle = '#ffc67a'; c.beginPath(); c.moveTo(-6, -5.4); c.lineTo(-.8, 0); c.lineTo(-6, 0); c.fill(); c.restore();
+    }
     if (!S.demo) for (const [e, x, y, w] of bars) { if (e.owner !== me && !e.done && e.k === 'b' && !e.vis) continue; const f = Math.max(0, e.hp / e.mhp); c.fillStyle = 'rgba(20,14,20,.85)'; c.fillRect(x - w - 1, y - 1, w * 2 + 2, 5); c.fillStyle = f > .6 ? '#8fd14f' : f > .3 ? '#f0b83a' : '#e8533a'; c.fillRect(x - w, y, w * 2 * f, 3); if (e.d.mana && e.owner === me) { c.fillStyle = 'rgba(20,14,20,.85)'; c.fillRect(x - w - 1, y + 4, w * 2 + 2, 3); c.fillStyle = '#74c7ef'; c.fillRect(x - w, y + 4, w * 2 * e.mana / 100, 2); } if (e.k === 'b' && !e.done) { c.fillStyle = 'rgba(20,14,20,.85)'; c.fillRect(x - w - 1, y + 4, w * 2 + 2, 4); c.fillStyle = '#f2e3bb'; c.fillRect(x - w, y + 4, w * 2 * Math.min(1, e.prog), 3); } }
   }
   function drawMini(cv, cam, W, H, me, reveal, pings) {
@@ -314,5 +382,5 @@ const View = (() => {
     c.imageSmoothingEnabled = true; if (!reveal) c.drawImage(fogC, 0, 0, cv.width, cv.height); for (const b of G.blds) if (b.owner >= 0 && seesB(b, me)) { c.fillStyle = TEAM_COLORS[G.players[b.owner].color][0]; c.fillRect(b.tx * s, b.ty * s, b.size * s, b.size * s); c.strokeStyle = 'rgba(0,0,0,.5)'; c.strokeRect(b.tx * s, b.ty * s, b.size * s, b.size * s); } for (const u of G.units) if (!u.hidden && seesU(u, me)) { c.fillStyle = u.owner === me ? '#f7ffe0' : TEAM_COLORS[G.players[u.owner].color][0]; const q = Math.max(2.4, s * 1.2); c.fillRect((u.tx + .5) * s - q / 2, (u.ty + .5) * s - q / 2, q, q); }
     const k = s / TILE; c.strokeStyle = '#fff4d0'; c.lineWidth = 1.5; c.strokeRect(cam.x * k, cam.y * k, W / cam.z * k, H / cam.z * k); for (const p of pings) { const a = 1 - p.t / 3; c.strokeStyle = `rgba(255,90,60,${a})`; c.lineWidth = 2.5; c.beginPath(); c.arc(p.x * k, p.y * k, 4 + (p.t * 14) % 16, 0, 7); c.stroke(); }
   }
-  return { init, prewarm, trickle, draw, drawMini, sight, fogStep, stepFx, event, icon, hallLife, bldSprite, unitSprite, seesU, seesB, fx, isVis: i => vis[i], isExpl: i => expl[i] };
+  return { init, prewarm, trickle, draw, drawMini, sight, fogStep, stepFx, event, icon, townLife, bldSprite, unitSprite, seesU, seesB, fx, isVis: i => vis[i], isExpl: i => expl[i] };
 })();

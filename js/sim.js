@@ -265,7 +265,7 @@ class Game {
     let cost, time, req = {};
     if (k === 'u') { const d = U[id]; cost = d.cost; time = d.time; req = d.req; }
     else if (k === 'r') { const r = UP[id], l = (p.up[id] || 0); if (l >= r.max || this.blds.some(x => x.owner === b.owner && x.q.some(q => q.k === 'r' && q.id === id))) return 'Already researched'; cost = r.cost[l]; time = r.time * (1 + l * .4); req = r.req || (l ? { tier: 2 } : {}); }
-    else { const t = B.hall.tiers[b.tier]; if (!t || b.q.some(q => q.k === 't')) return 'Already upgrading'; cost = t.cost; time = t.time; req = b.tier === 1 ? { b: ['barracks'] } : { b: ['smithy'] }; }
+    else { const t = tierUp(b, p.f); if (!t) return 'Cannot be upgraded further'; if (b.q.some(q => q.k === 't')) return 'Already upgrading'; cost = t.cost; time = t.time; req = b.type !== 'hall' ? {} : b.tier === 1 ? { b: ['barracks'] } : { b: ['smithy'] }; }
     const miss = this.missing(p, req); if (miss.length) return 'Requires ' + miss.join(', ');
     const i = cost.findIndex((c, i) => p.res[i] < c); if (i >= 0) return 'Not enough ' + RES_NAME[i].toLowerCase();
     this.pay(p, cost); b.q.push({ k, id, t: 0, total: time, cost }); return null;
@@ -274,6 +274,8 @@ class Game {
   updateB(b, dt) {
     if (b.owner < 0) return; const p = this.players[b.owner];
     if (!b.done) { b.crew = b.hands || 0; b.hands = 0; b.rate = crewRate(b.crew, b.grow); b.active = b.rate > 0; if (b.active) { const s = dt / b.d.time * b.rate; b.prog += s; b.hp = Math.min(b.mhp, b.hp + b.mhp * .9 * s); if (b.prog >= 1) this.complete(b); } return; }
+    const y = b.tier > 1 && b.d.tiers && b.d.tiers[b.tier - 1]; // an upgraded granary sells its spare grain
+    if (y && y.ore) { b.sold = (b.sold || 0) + dt; if (b.sold >= y.every) { b.sold -= y.every; const n = Math.round(y.ore * p.inc); p.res[0] += n; p.stat.got[0] += n; this.ev('income', b.x, b.y, { owner: b.owner, n }); } }
     const q = b.q[0];
     if (q) {
       if (q.k === 'u' && !q.paidSup) { if (p.sup + U[q.id].sup > p.cap) { if (!b.warned) { b.warned = true; this.msg(b.owner, p.cap >= 120 ? 'Supply limit reached' : `Need more supply: build a ${bname('farm', p.f)}`, b.x, b.y); } p.capped = this.time; return; } b.warned = false; q.paidSup = true; p.sup += U[q.id].sup; }
@@ -283,7 +285,7 @@ class Game {
           const r = b.rally, sx = b.tx + (r ? Math.max(0, Math.min(b.size - 1, Math.floor(r.x) - b.tx)) : b.size >> 1), sy = r && r.y < b.ty ? b.ty - 1 : b.ty + b.size; const u = this.addU(q.id, b.owner, sx, Math.min(this.n - 1, sy)); p.stat.made++; this.ev('ready', u.x, u.y, { owner: b.owner, unit: q.id });
           if (r) { const e = r.id && this.get(r.id); if (u.d.cls === 'worker' && e && (e.d.neutral || e.type === 'siphon')) this.order([u], { t: 'harvest', id: e.id }); else if (u.d.cls === 'worker' && r.tree !== undefined) this.order([u], { t: 'harvest', i: r.tree }); else this.order([u], { t: 'move', x: r.x, y: r.y }); }
         } else if (q.k === 'r') { p.up[q.id] = (p.up[q.id] || 0) + 1; const extra = q.id === 'armor' && p.f === 'wick' && p.up[q.id] === 1 ? ' — Swordsmen unlocked' : ''; this.ev('research', b.x, b.y, { owner: b.owner, name: UP[q.id].name + extra }); }
-        else { const t = B.hall.tiers[b.tier]; b.tier++; b.hp += t.hp - b.mhp; b.mhp = t.hp; this.ev('research', b.x, b.y, { owner: b.owner, name: bname('hall', p.f, b.tier) }); }
+        else { const t = b.d.tiers[b.tier]; b.tier++; b.hp += t.hp - b.mhp; b.mhp = t.hp; this.ev('research', b.x, b.y, { owner: b.owner, name: bname(b.type, p.f, b.tier) }); }
         this.recount();
       }
     }
@@ -317,7 +319,9 @@ class Game {
   shoot(e, t) {
     const d = e.d, sp = { bolt: 480, quill: 400, shell: 230, bile: 210, spark: 330, spore: 300, arc: 700, dust: 260 }[d.proj]; const z = e.k === 'b' ? 46 : d.air ? 44 : 14;
     this.shots.push({ x: e.x, y: e.y, z0: z, sx: e.x, sy: e.y, tx: t.x, ty: t.y, tid: d.splash ? 0 : t.id, tz: t.k === 'b' ? 14 : t.d.air ? 40 : 10, src: e.id, owner: e.owner, dmg: this.dmgOf(e), splash: d.splash, poison: d.poison, kind: d.proj === 'bolt' && e.k === 'b' && this.players[e.owner].f === 'gloam' ? 'bile' : d.proj, sp, t: 0, cls: d.cls, T: Math.max(.08, Math.hypot(t.x - e.x, t.y - e.y) / sp) });
-    this.ev('shot', e.x, e.y, { kind: d.proj });
+    // Keep the firing direction even if the crew turns or dies while the round is airborne.
+    if (d.proj === 'shell') this.shots[this.shots.length - 1].dir = e.dir;
+    this.ev('shot', e.x, e.y, { kind: d.proj, dir: e.dir });
   }
   updateShot(s, dt) {
     s.t += dt; const t = s.tid && this.get(s.tid); if (t) { s.tx = t.x; s.ty = t.y; } const f = Math.min(1, s.t / s.T); s.x = s.sx + (s.tx - s.sx) * f; s.y = s.sy + (s.ty - s.sy) * f; if (f < 1) return true; const src = this.get(s.src);

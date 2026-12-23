@@ -25,7 +25,7 @@ unit('swordsman', 'wick', { name: 'Swordsman', cls: 'melee', moves: 5, hp: 115, 
 unit('crossbowman', 'wick', { name: 'Crossbowman', cls: 'ranged', moves: 3, hp: 45, dmg: 9, cd: 1.35, rng: 5, sight: 8, aa: true, proj: 'bolt', spd: 2.5, cost: [65, 35, 0], time: 17, from: 'barracks', key: 'B', req: { b: ['mill'] }, desc: 'Marsh hunter in a straw hat and reed cuirass. Years of keeping herons off the eel ponds pay off against flyers.' });
 unit('hound', 'wick', { name: 'Clockhound', cls: 'scout', hp: 50, ar: 1, dmg: 6, cd: .8, spd: 4.6, sight: 10, cost: [55, 15, 0], time: 11, from: 'barracks', key: 'C', desc: 'Fast wind-up scout. Bred by the village locksmith to chase poachers. Runs down workers.' });
 unit('knight', 'wick', { name: 'Mounted Knight', cls: 'cav', moves: 3, hp: 125, ar: 4, dmg: 15, cd: 1.2, spd: 3.9, cost: [120, 60, 0], sup: 2, time: 24, from: 'stable', key: 'R', bonus: 'ranged', desc: 'Heavy cavalry in gilded plate on a barded warhorse. +6 damage to ranged units, casters and engines.' });
-unit('thumper', 'wick', { name: 'Thumper', cls: 'siege', hp: 85, dmg: 42, cd: 3.4, rng: 9, minr: 2.5, sight: 9, splash: 1.3, proj: 'shell', spd: 1.7, cost: [130, 90, 30], sup: 3, time: 32, from: 'barracks', key: 'H', req: { tier: 2, b: ['smithy'] }, desc: 'Walking mortar. Outranges towers, splash damage, cannot fire up close or at flyers.' });
+unit('thumper', 'wick', { name: 'Thumper', cls: 'siege', moves: 1, hp: 85, dmg: 42, cd: 3.4, rng: 9, minr: 2.5, sight: 9, splash: 1.3, proj: 'shell', spd: 1.7, cost: [130, 90, 30], sup: 3, time: 32, from: 'barracks', key: 'H', req: { tier: 2, b: ['smithy'] }, desc: 'Two gunners haul a wicker-bound siege mortar. Its shells deal splash damage beyond tower range. Cannot fire up close or at flyers.' });
 unit('mender', 'wick', { name: 'Lampmender', cls: 'caster', hp: 50, dmg: 7, cd: 1.6, rng: 4.5, sight: 8, aa: true, proj: 'spark', mana: 100, spd: 2.4, cost: [90, 0, 45], sup: 2, time: 26, from: 'sanctum', key: 'L', spells: ['mend', 'aegis', 'flare'], desc: 'Village healer trained to mend flesh and willow alike. Automatically heals wounded allies.' });
 unit('kite', 'wick', { name: 'Storm Kite', cls: 'air', hp: 110, ar: 2, dmg: 16, cd: 1.5, rng: 3.5, sight: 10, air: true, aa: true, proj: 'arc', spd: 4.4, cost: [130, 60, 50], sup: 3, time: 30, from: 'aviary', key: 'K', desc: 'Flying lightning rig. Ignores terrain.' });
 unit('kiln', 'wick', { name: 'Kilnwalker', cls: 'heavy', hp: 330, ar: 7, dmg: 30, cd: 1.9, spd: 1.8, splash: .9, cost: [230, 90, 90], sup: 5, time: 45, from: 'barracks', key: 'K', req: { tier: 3, b: ['smithy'] }, desc: 'Furnace automaton. Slow, thick plate, sweeping blows.' });
@@ -43,8 +43,11 @@ unit('thrall', 'gloam', { name: 'Sporethrall', cls: 'melee', hp: 40, dmg: 7, cd:
 
 const bld = (id, o) => B[id] = Object.assign({ id, ar: 5, sight: 6, sup: 0, req: {} }, o);
 bld('hall', { key: 'H', size: 4, hp: 1100, cost: [350, 200, 0], time: 70, sup: 10, sight: 8, drop: 'all', names: { wick: ['Lamphouse', 'Beacon Hall', 'Grand Pharos'], gloam: ['Root Hollow', 'Elder Hollow', 'Worldroot'] }, desc: 'Trains workers, stores every resource. Upgrade it to unlock higher tiers.', tiers: [null, { cost: [260, 120, 0], time: 50, hp: 1500 }, { cost: [380, 200, 80], time: 70, hp: 2000 }] });
-bld('farm', { key: 'F', size: 2, hp: 280, cost: [60, 30, 0], time: 18, sup: 8, names: { wick: 'Granary', gloam: 'Cap Garden' }, desc: 'Feeds 8 more supply.' });
-bld('barracks', { key: 'B', size: 3, hp: 700, cost: [140, 80, 0], time: 36, names: { wick: 'Muster Yard', gloam: 'Thorn Den' }, desc: 'Trains ground troops and siege engines.' });
+bld('farm', { key: 'F', size: 2, hp: 280, cost: [60, 30, 0], time: 18, sup: 8, names: { wick: ['Granary', 'Market Granary'], gloam: 'Cap Garden' }, desc: 'Feeds 8 more supply.', wdesc: 'Feeds 8 more supply. Can be upgraded to sell spare grain for ore.',
+  // Concord only: yields `ore` every `every` seconds once upgraded
+  tiers: [null, { f: 'wick', cost: [60, 40, 0], time: 20, hp: 360, ore: 5, every: 20 }] });
+const tierUp = (b, f) => { const t = b.d.tiers && b.d.tiers[b.tier]; return t && (!t.f || t.f === f) ? t : null; };
+bld('barracks', { key: 'B', size: 3, hp: 700, cost: [140, 80, 0], time: 36, names: { wick: 'Barracks', gloam: 'Thorn Den' }, desc: 'Trains ground troops and siege engines.' });
 bld('mill', { key: 'M', size: 3, hp: 520, cost: [100, 60, 0], time: 26, drop: 'timber', names: { wick: 'Sawmill', gloam: 'Timber Maw' }, desc: 'Timber drop-off. Unlocks ranged troops and towers.' });
 bld('smithy', { key: 'K', size: 3, hp: 620, cost: [130, 90, 0], time: 32, names: { wick: 'Foundry', gloam: 'Amber Kiln' }, desc: 'Researches weapons and armor.' });
 bld('tower', { key: 'T', size: 2, hp: 380, cost: [90, 60, 0], time: 26, sight: 10, rng: 7, dmg: 13, cd: 1.1, aa: true, proj: 'bolt', req: { b: ['mill'] }, names: { wick: 'Bolt Tower', gloam: 'Spit Spire' }, desc: 'Shoots ground and air. Sees far.' });
@@ -58,7 +61,7 @@ const BUILD_MENU = ['hall', 'farm', 'barracks', 'mill', 'smithy', 'tower', 'siph
 
 const up = (id, o) => UP[id] = Object.assign({ id, max: 1 }, o);
 up('melee', { at: 'smithy', key: 'E', max: 2, name: 'Edge and weight', desc: '+2 damage to melee troops, cavalry and heavies per level.', cost: [[110, 50, 0], [180, 100, 30]], time: 40 });
-up('armor', { at: 'smithy', key: 'R', max: 2, name: 'Plate and bark', desc: '+1 armor to all troops per level.', wdesc: '+1 armor to all troops per level. Unlocks Swordsmen at the Muster Yard.', cost: [[120, 60, 0], [190, 120, 30]], time: 45 });
+up('armor', { at: 'smithy', key: 'R', max: 2, name: 'Plate and bark', desc: '+1 armor to all troops per level.', wdesc: '+1 armor to all troops per level. Unlocks Swordsmen at the Barracks.', cost: [[120, 60, 0], [190, 120, 30]], time: 45 });
 up('ranged', { at: 'mill', key: 'R', max: 2, name: 'Keen points', desc: '+2 damage to ranged troops, flyers and towers per level.', cost: [[100, 80, 0], [170, 140, 30]], time: 40 });
 up('range', { at: 'mill', key: 'L', f: 'wick', name: 'Long lenses', desc: 'Crossbowmen and Bolt Towers gain +1 range.', cost: [[140, 120, 20]], time: 45, req: { tier: 2 } });
 up('regen', { at: 'mill', key: 'H', f: 'gloam', name: 'Heartwood', desc: 'All Gloamroot troops slowly regrow health.', cost: [[140, 120, 20]], time: 45, req: { tier: 2 } });

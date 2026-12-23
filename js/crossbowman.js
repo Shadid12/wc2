@@ -145,17 +145,26 @@ const Crossbowman = (() => {
   // ---------- skeleton. The head is about a sixth of his height, as on the concept sheet
   const HIP = 14.2, THIGH = 7.3, SHIN = 6.8, ARM = 5.7, FORE = 5.8, HOLD = 3.9;
   const stringX = k => 6.7 - 5.4 * k;
-  function solve(o) {
+  // The siege crew use the same clothes and joints, with world-space grips on their tools.
+  function solve(o, grips) {
     const S = {}, free = clamp(o.free || 0, 0, 1);
     S.pR = euler(...o.pel); S.p = [o.root[0], o.root[1], HIP + o.root[2]];
     S.cR = euler(...o.tor); S.c = add(S.p, mul(S.pR, [0, 0, 1.6]));
     S.hR = euler(...o.hd); S.n = add(S.c, mul(S.cR, [.6, 0, 9.3]));
     S.legs = [[o.fr, 1], [o.fl, -1]].map(([f, y]) => {
-      const hip = add(S.p, mul(S.pR, [0, 2.5 * y, -.6])), turn = .2 * y, R = euler(turn, f[3]), px = f[3] > 0 ? 2.8 : -1.3;
+      const hip = add(S.p, mul(S.pR, [0, 2.5 * y, -.6])), turn = (f[4] || 0) + .2 * y, R = euler(turn, f[3]), px = f[3] > 0 ? 2.8 : -1.3;
       const piv = [f[0] + px * cos(turn), f[1] + px * sin(turn), f[2]];
       const [knee, ankle] = reach(hip, add(piv, mul(R, [-px, 0, 2.3])), THIGH, SHIN, add(axis(S.pR, 0), [0, .24 * y, 0])); knee[2] = Math.max(1.9, knee[2]);
       return { hip, knee, ankle, R, y };
     });
+    if (grips) {
+      S.arms = grips.map((to, i) => {
+        const y = i ? -1 : 1, sh = add(S.c, mul(S.cR, [0, 5.35 * y, 7.5]));
+        const [elbow, hand] = reach(sh, to, ARM, FORE, mul(S.cR, [-.48, .78 * y, -.85]));
+        elbow[2] = Math.max(1.5, elbow[2]); return { sh, elbow, hand, y, held: 1 };
+      });
+      return S;
+    }
     const org = [o.root[0], o.root[1], o.root[2] + 1].map(k => k * (1 - free));
     let h = norm(o.h), v = o.v, p = add(org, o.b);
     if (free) { h = norm(mix(h, o.ah, free)); v = mix(v, o.av, free); p = mix(p, o.ap, free); }
@@ -311,7 +320,7 @@ const Crossbowman = (() => {
     }
   }
 
-  function belt(m, o, S) {
+  function belt(m, o, S, quiver) {
     m.frame(S.pR, S.p); const [sb, ss] = o.hem;
     m.cyl(0, 0, .3, 0, 0, 1.15, 4.65, 4.6, C.rope, 't'); m.cyl(0, 0, 1.2, 0, 0, 2, 4.6, 4.5, C.rope, 't'); m.el(4.45, .4, 1.1, .95, 1.2, 1, C.rope, 'y');
     const hang = (x, y, l) => [x - sb * l * .35 + .35, y + ss * l * .4, .7 - l];
@@ -323,6 +332,7 @@ const Crossbowman = (() => {
     // Belt pouches
     for (const [x, y, s] of [[2.9, 4.6, 1], [2.3, -4.7, .82]]) { const a = Math.atan2(y, x); m.box(x, y, -1.2, .95 * s, 1.55 * s, 1.55 * s, C.leather, 'n', 0, a); m.el(x, y, -2.4 * s, 1.05 * s, 1.2 * s, .75 * s, C.leather); m.box(x + .22 * cos(a), y + .22 * sin(a), -.35, .98 * s, 1.68 * s, .75 * s, C.leather2, '', 0, a); m.el(x + 1.15 * s * cos(a), y + 1.15 * s * sin(a), -.95, .3, .3, .3, C.straw2, 'm'); }
     // Reed quiver of bolts slung behind the right hip
+    if (!quiver) return;
     const base = add(S.p, mul(S.pR, [-1.6, 4.9, -4.8])), ax = norm(mul(S.pR, [-.5 - sb * .3, .42 + ss * .3, .8])), sx = norm(cross([0, 1, 0], ax)); m.frame(); m.limb(...add(S.p, mul(S.pR, [-1, 4.2, 1.2])), ...add(base, ax, 4.8), .36, .36, C.leather2);
     m.frame(cols(sx, cross(ax, sx), ax), base); m.cyl(0, 0, 0, 0, 0, 6, 1.45, 2, C.reed, 'r'); m.el(0, 0, 0, 1.45, 1.45, .6, C.reed2, 'r'); for (const z of [.9, 5.9]) m.cyl(0, 0, z - .3, 0, 0, z + .3, z > 2 ? 2.2 : 1.75, z > 2 ? 2.2 : 1.8, C.rim, 't'); m.cyl(0, 0, 6.1, 0, 0, 6.25, 1.7, 1.7, '#2b1d14');
     for (let i = 0; i < 7; i++) { const a = i * 2.4, r = i ? 1.05 : 0, x = r * cos(a), y = r * sin(a), z = 8.4 + 1.5 * wob(i + 5), X = x * 1.5, Y = y * 1.5; m.cyl(x, y, 5.6, X, Y, z, .27, .27, C.straw2); m.box(X, Y, z - .9, .62, .13, .95, C.cord, '', 0, a); m.box(X, Y, z - .9, .13, .62, .95, '#cdbb92', '', 0, a); }
@@ -367,10 +377,13 @@ const Crossbowman = (() => {
     }
   }
 
+  function wear(m, o, S) {
+    legs(m, S); skirt(m, o, S); belt(m, o, S, !!S.bow); torso(m, S); arms(m, o, S); head(m, o, S); m.frame();
+  }
   function draw(m, p) {
     const o = pose(p.act || 'idle', p.t, p.n), S = solve(o);
-    legs(m, S); skirt(m, o, S); belt(m, o, S); torso(m, S); arms(m, o, S); head(m, o, S); crossbow(m, o, S.bow); m.frame();
+    wear(m, o, S); crossbow(m, o, S.bow); m.frame();
   }
   M.crossbowman = draw;
-  return { MOVES, FALLS, STRIDE, FRAMES, COMBO, COMBO_B, COMBO_A, pose, solve, muzzle };
+  return { MOVES, FALLS, STRIDE, FRAMES, COMBO, COMBO_B, COMBO_A, pose, solve, muzzle, wear };
 })();

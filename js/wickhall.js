@@ -35,7 +35,7 @@ const WickHall = (() => {
     for (const s of [-1, 1]) {
       const P = [[cx, y, z + h + 1], [cx + s * wide * .52, y, z + h * .43 + 1], [cx + s * (wide + .5), y, z]]; line(m, P, 1.2, 1.2, C.pale, 'n');
       for (let i = 0; i < 2; i++) for (let k = 0; k < 6; k++) { const f = (k + .5) / 6; m.el(...P[i].map((q, j) => q + (P[i + 1][j] - q) * f + (j === 1 ? .7 : 0)), 1.5, .9, 1, k & 1 ? C.rope : C.wood); }
-      horn(m, [cx, y, z + h + 1], [s, 0], big);
+      if (big) horn(m, [cx, y, z + h + 1], [s, 0], big);
     }
   }
   function horn(m, p, d, k = 1) { line(m, [[-2, -3], [1, 1.5], [4.4, 6], [6, 11], [5.4, 15.5], [3.6, 18.5]].map(([a, b]) => [p[0] + d[0] * a * k, p[1] + d[1] * a * k, p[2] + b * k]), 1.7 * k, .4, C.pale, 'n'); }
@@ -154,5 +154,5 @@ const WickHall = (() => {
     yard(m, t); if (t > 1) wing(m); if (t > 2) { shed(m); wickerMan(m, 47, 49); } longhouse(m); tower(m, t);
     if (!live) for (const p of parts(t)) p.build(m, t, 0);
   };
-  return { parts, FIRES, LANTERNS: [[-44, 39.5, 11.5], [-16, 39.5, 11.5]], spire };
+  return { kit: { C, line, on, ring, thatch, gableTrim, horn, wheel, basket, barrel, reeds, bush, pit, lantern, arch }, parts, FIRES, LANTERNS: [[-44, 39.5, 11.5], [-16, 39.5, 11.5]], spire };
 })();

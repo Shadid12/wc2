@@ -58,6 +58,8 @@ class Brain {
       if (g.missing(p, B[t].req).length) continue; const cost = B[t].cost; if (!this.ok(cost)) { cost.forEach((c, i) => this.reserve[i] = Math.max(this.reserve[i], c)); break; }
       const s = this.spot(t); if (!s) continue; const u = this.W.filter(u => !u.hidden && (!u.order || u.order.t === 'harvest')).sort((a, b) => Math.hypot(a.tx - s[0], a.ty - s[1]) + (a.carry ? 6 : 0) - Math.hypot(b.tx - s[0], b.ty - s[1]) - (b.carry ? 6 : 0))[0]; if (u) g.order([u], { t: 'build', b: t, x: s[0], y: s[1] }); break;
     }
+    // Concord: put spare ore into one granary at a time. It pays back slowly, so buying early costs matches
+    if (this.d.up && p.tier >= 2 && g.time > 420 && p.res[0] > 500 && !this.Bs.some(b => b.type === 'farm' && b.q.length)) { const b = this.Bs.find(b => b.type === 'farm' && b.done && tierUp(b, p.f)); if (b && this.ok(tierUp(b, p.f).cost)) g.enqueue(b, 't'); }
     const h = this.hall; if (h.type !== 'hall' || h.q.some(q => q.k === 't')) return; const T = B.hall.tiers[h.tier];
     if (T && this.W.length >= 11 && p.have.smithy && this.A.length >= 4 && (h.tier === 1 || (p.have.siphon && g.time > 420))) { if (g.enqueue(h, 't')) T.cost.forEach((c, i) => this.reserve[i] = Math.max(this.reserve[i], c)); }
   }
