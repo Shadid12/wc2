@@ -9,7 +9,7 @@ const View = (() => {
   // Combos flow from one move into the next; against walls they favour heavy chops and cleaves
   const WF = { i: 30, w: 12, k: 16, d: 16 }, FALL_T = [1.3, 1.1], LIE = 7, b36 = n => n.toString(36);
   const COMBO = [0, 1, 2, 3, 1, 2, 0, 3, 0, 2], COMBO_B = [0, 0, 1, 0, 2];
-  const rigOf = type => type === 'swordsman' ? Swordsman : type === 'crossbowman' ? Crossbowman : Warrior, wfOf = type => rigOf(type).FRAMES || WF;
+  const rigOf = type => type === 'swordsman' ? Swordsman : type === 'crossbowman' ? Crossbowman : type === 'knight' ? Knight : Warrior, fallT = co => (rigOf(co.type).FALL_T || FALL_T)[co.n], wfOf = type => rigOf(type).FRAMES || WF;
   const moveOf = u => { const R = rigOf(u.type), cb = R.COMBO_B || COMBO_B, c = R.COMBO || COMBO; if (u.vsAir && R.COMBO_A) return R.COMBO_A[u.combo % R.COMBO_A.length]; return u.vsB ? cb[u.combo % cb.length] : c[u.combo % c.length]; };
   // The simulation frees a fighter soon after the blow lands. Spread the follow-through over the whole
   // cooldown instead, so the weapon is drawn back under its own weight rather than freezing between blows.
@@ -23,7 +23,7 @@ const View = (() => {
   function warriorFrame(u, time) {
     const F = wfOf(u.type), R = rigOf(u.type), a = blowPhase(u); if (a >= 0) return 'k' + moveOf(u) + b36(blowFrame(F, a));
     if (u.moving) return 'w' + b36(Math.floor((u.anim / (R.STRIDE * 4 * grow(u.d)) + u.id * .37) * F.w) % F.w);
-    return 'i' + b36(Math.floor((time / (u.type === 'swordsman' ? 4.8 : 4.2) + u.id * .37) * F.i) % F.i);
+    return 'i' + b36(Math.floor((time / (R.IDLE_T || (u.type === 'swordsman' ? 4.8 : 4.2)) + u.id * .37) * F.i) % F.i);
   }
   // Work contacts land at the simulation cycle boundary. The first stroke starts at rest.
   const HF = [18, 14, 12], strides = 10, breaths = [0, 1, 2, 1, 0, 3, 4, 3];
@@ -50,7 +50,7 @@ const View = (() => {
   }
   const unitKey = (type, color, dir, female) => type + (female ? ':f' : '') + color + dir;
   function unitSprite(type, color, dir, frame, female = false) {
-    const k = unitKey(type, color, dir, female) + frame; let s = sprites.get(k); if (s) return s; const d = U[type], g = grow(d), b = big(d) ? [-50, -70, 78, 40] : d.cls === 'cav' ? [-46, -64, 70, 40] : type === 'swordsman' ? [-56, -64, 74, 50] : type === 'crossbowman' ? [-56, -56, 66, 52] : d.moves ? [-46, -56, 64, 46] : [-40, -52, 60, 38];
+    const k = unitKey(type, color, dir, female) + frame; let s = sprites.get(k); if (s) return s; const d = U[type], g = grow(d), b = big(d) ? [-50, -70, 78, 40] : type === 'knight' ? (frame[0] === 'd' ? [-72, -84, 92, 62] : [-52, -82, 84, 48]) : d.cls === 'cav' ? [-46, -64, 70, 40] : type === 'swordsman' ? [-56, -64, 74, 50] : type === 'crossbowman' ? [-56, -56, 66, 52] : d.moves ? [-46, -56, 64, 46] : [-40, -52, 60, 38];
     const m = new R3.Model(); M[type](m, { ...poseOf(frame, d), female }); const c = R3.render(m, { yaw: dir * Math.PI / 4, box: b, scale: SS * g, team: TEAM_COLORS[color], shadow: !d.air, crop: true }); s = { c: c.c, x: b[0] * g + c.px / SS, y: b[1] * g + c.py / SS, w: c.w / SS, h: c.h / SS }; sprites.set(k, s); return s;
   }
   function bldSprite(type, f, color, tier = 1) {
@@ -92,7 +92,7 @@ const View = (() => {
       M[id](m, { w: 0, a: -1, t: .2, carry: null, female });
       const c = U[id].cls, r = big(U[id]) ? 27 : c === 'cav' ? 25 : c === 'scout' || c === 'bomb' ? 14 : 15;
       const y = big(U[id]) ? -14 : c === 'cav' ? -20 : c === 'scout' || c === 'bomb' ? -10 : -14;
-      o = U[id].tools ? { portrait: true, yaw: 1.19, box: [-9, -29, 11, -9] } : id === 'swordsman' ? { portrait: true, yaw: 1.02, box: [-15.5, -39, 13.5, -11.5] } : id === 'crossbowman' ? { portrait: true, yaw: 1.05, box: [-9.5, -34, 9.5, -15] } : U[id].moves ? { portrait: true, yaw: 1.12, box: [-12, -35, 14, -9] } : { yaw: .75, box: [-r + 1, y - r, r + 1, y + r] };
+      o = U[id].tools ? { portrait: true, yaw: 1.19, box: [-9, -29, 11, -9] } : id === 'swordsman' ? { portrait: true, yaw: 1.02, box: [-15.5, -39, 13.5, -11.5] } : id === 'knight' ? { portrait: true, yaw: .72, box: [-21, -58, 27, -10] } : id === 'crossbowman' ? { portrait: true, yaw: 1.05, box: [-9.5, -34, 9.5, -15] } : U[id].moves ? { portrait: true, yaw: 1.12, box: [-12, -35, 14, -9] } : { yaw: .75, box: [-r + 1, y - r, r + 1, y + r] };
     } else { (BM.any[id] || BM[f][id])(m, tier); const h = B[id].size * 16 + 8, up = id === 'tower' ? 18 : id === 'hall' ? 30 : 14; o = { box: [-h, -h - up, h + 2, h - up + 2] }; }
     o.scale = 88 / (o.box[2] - o.box[0]); o.team = TEAM_COLORS[color] || TEAM_COLORS[0]; o.shadow = false; o.canvas = true; const url = R3.render(m, o).toDataURL(); icons.set(k, url); return url;
   }
@@ -165,7 +165,7 @@ const View = (() => {
       case 'chop': { const w = e.u && G.get(e.u); if (w && w.d.tools) { splinter(...blockAt(w)); break; } } puff(x, y, 12, 3, ['#b98a55', '#7a5a38'], 34, .45, 1.8); break; case 'fell': stumps.add(e.i); puff(x, y, 20, 16, THEMES[theme].leaf, 50, .8, 3); break;
       case 'boom': fx.push({ k: 'ring', x, y, t: 0, l: .35, r: 44, c: '255,214,140' }); puff(x, y, 8, 18, ['#ffb14a', '#ff7a2e', '#fff0b8'], 110, .4, 3.4, 60, 90); puff(x, y, 10, 10, ['#5a5452', '#3c3738'], 40, 1, 5, 34, -6); stains.push({ x, y, r: 22, c: '30,22,20', t: 0 }); break;
       case 'splat': case 'burst': fx.push({ k: 'ring', x, y, t: 0, l: .4, r: 56, c: '200,226,90' }); puff(x, y, 10, 24, ['#b4d43c', '#dcec7a', '#7d9a2c'], 110, .6, 3.4, 60, 100); stains.push({ x, y, r: 26, c: '92,112,30', t: 0 }); break;
-      case 'die': { if (!vis[(y / TILE | 0) * G.n + (x / TILE | 0)]) break; if (U[e.unit].moves) { const n = Math.random() < .5 ? 1 : 0; corpses.push({ n, key: unitKey(e.unit, G.players[e.owner].color, e.dir), type: e.unit, color: G.players[e.owner].color, dir: e.dir, x, y, t: 0, life: LIE }); puff(x, y, 18, 5, ['#fff1c4', '#c99a3c'], 60, .3, 1.6); stains.push({ x: x + Math.cos(e.dir * Math.PI / 4) * (n ? -10 : 12), y: y + Math.sin(e.dir * Math.PI / 4) * (n ? -10 : 12), r: 15, c: '88,30,26', t: -FALL_T[n] * .8 }); break; }
+      case 'die': { if (!vis[(y / TILE | 0) * G.n + (x / TILE | 0)]) break; if (U[e.unit].moves) { const n = Math.random() < .5 ? 1 : 0; corpses.push({ n, key: unitKey(e.unit, G.players[e.owner].color, e.dir), type: e.unit, color: G.players[e.owner].color, dir: e.dir, x, y, t: 0, life: LIE }); puff(x, y, 18, 5, ['#fff1c4', '#c99a3c'], 60, .3, 1.6); stains.push({ x: x + Math.cos(e.dir * Math.PI / 4) * (n ? -10 : 12), y: y + Math.sin(e.dir * Math.PI / 4) * (n ? -10 : 12), r: 15, c: '88,30,26', t: -fallT({ type: e.unit, n }) * .8 }); break; }
         corpses.push({ s: unitSprite(e.unit, G.players[e.owner].color, e.dir, 'i0', e.female), x, y, t: 0, life: 2.6, air: e.air }); puff(x, y, 12, 8, G.players[e.owner].f === 'gloam' ? ['#6f8a3a', '#8b5a3a', '#d8c9a3'] : ['#c99a3c', '#7a2f28', '#e6d9b8'], 50, .6, 2.2); if (!e.air) stains.push({ x, y, r: 11, c: G.players[e.owner].f === 'gloam' ? '62,72,24' : '88,30,26', t: 0 }); break; }
       case 'collapse': puff(x, y, 14, 46, ['#8d8276', '#b0a392', '#5a5350'], e.size * 34, 1.1, 6, 46, 30); if (e.owner !== undefined) { ruins.push({ x, y, size: e.size, seed: (x * 7 + y) | 0, t: 0, l: 7 + e.size * 2 }); if (vis[(y / TILE | 0) * G.n + (x / TILE | 0)]) Fire.blast(x, y, e.size); puff(x, y, 20, 7 * e.size, ['#4a3a30', '#6f5a48', '#2b2220'], e.size * 46, 1.2, 3, 130, 220); fx.push({ k: 'ring', x, y, t: 0, l: .5, r: e.size * 26, c: '255,180,90' }); } stains.push({ x, y, r: e.size * 18, c: '34,26,22', t: 0 }); break;
       case 'place': puff(x, y, 2, 16, '#b49b74', 60, .6, 4, 16); break;
@@ -175,8 +175,8 @@ const View = (() => {
   }
   // Dust when a falling fighter's body and then the loose weapon reach the ground
   function landing(co) {
-    const F = rigOf(co.type).FALLS[co.n], q = co.t / FALL_T[co.n], a = co.dir * Math.PI / 4, ca = Math.cos(a), sa = Math.sin(a), at = (f, s) => [co.x + (f * ca - s * sa) * 1.26, co.y + (f * sa + s * ca) * 1.26], dust = ['#b49b74', '#8d7a5c', '#cdb891'];
-    if (!co.thud && q >= F.thud) { co.thud = 1; for (const f of co.n ? [-4, -14, -20] : [4, 12, 20]) puff(...at(f, 0), 1, 6, dust, 46, .55, 3, 14, 6); }
+    const gr = grow(U[co.type]), F = rigOf(co.type).FALLS[co.n], q = co.t / fallT(co), a = co.dir * Math.PI / 4, ca = Math.cos(a), sa = Math.sin(a), at = (f, s) => [co.x + (f * ca - s * sa) * gr, co.y + (f * sa + s * ca) * gr], dust = ['#b49b74', '#8d7a5c', '#cdb891'];
+    if (!co.thud && q >= F.thud) { co.thud = 1; for (const f of F.big ? [-18, -8, 2, 12, 22] : co.n ? [-4, -14, -20] : [4, 12, 20]) puff(...at(f, 0), 1, F.big ? 8 : 6, dust, F.big ? 70 : 46, F.big ? .75 : .55, F.big ? 4 : 3, 14, 6); }
     if (!co.clang && q >= F.clang) { co.clang = 1; const p = at(...(F.drop || (co.n ? [-12, 24] : [14, 18]))); puff(...p, 2, 4, '#fff1c4', 60, .22, 1.2); puff(...p, 1, 4, dust, 30, .4, 2.2, 10, 6); }
   }
   // Frames are drawn on demand within a small budget; until one is ready the nearest finished pose stands in
@@ -190,7 +190,7 @@ const View = (() => {
   // ---------- weapon trail: samples the same skeleton as the sprite, so streaks and lunges follow the real blade
   const sparks = [];
   function trail(c, u, x, y) {
-    const R = rigOf(u.type), F = wfOf(u.type), sword = u.type === 'swordsman';
+    const R = rigOf(u.type), F = wfOf(u.type), sword = !!R.bladeAt;
     const mv = moveOf(u), ph = blowTime(F, blowFrame(F, blowPhase(u))), g = grow(u.d), a = u.dir * Math.PI / 4, ca = Math.cos(a), sa = Math.sin(a), pr = p => [x + (p[0] * ca - p[1] * sa) * g, y + (p[0] * sa + p[1] * ca) * g - p[2] * .75 * g];
     if (R === Crossbowman) { // the string snaps home: motes of straw and dust leave with the bolt
       if (ph >= .5 && u.sparked !== u.combo) { u.sparked = u.combo; const q = R.muzzle(mv), k = [x + (q[0] * ca - q[1] * sa) * g, y + (q[0] * sa + q[1] * ca) * g]; puff(...k, q[2] * g, 4, ['#e6c673', '#cdb891'], 26, .35, 1.1, 8, 30); }
@@ -273,7 +273,7 @@ const View = (() => {
     const ring = (x, y, rx, ry, own, dash) => { c.strokeStyle = own ? '#d9ffb0' : '#ffb3a0'; c.lineWidth = 1.6; c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, 7); c.stroke(); };
     // A falling warrior is still among the standing, so sort him with them until he is down
     const tMade = performance.now(); let made = 0; const mayDraw = () => { if (made && !S.load && (made > 2 || performance.now() - tMade > 7)) return false; made++; return true; };
-    for (const co of corpses) { if (co.type) { if (co.x < x0 - 60 || co.x > x1 + 60 || co.y < y0 - 60 || co.y > y1 + 90) continue; const Fw = wfOf(co.type), q = co.t / FALL_T[co.n], f = 'd' + co.n + b36(Math.min(Fw.d - 1, q * (Fw.d - 1) + .5 | 0)), s = sprites.get(co.key + f) || warriorSprite(co.type, co.color, co.dir, f, mayDraw()), al = Math.min(1, (co.life - co.t) / 1.6); if (q < 1) L.push({ s, x: co.x, y: co.y, k: co.y, al }); else { c.globalAlpha = Math.max(0, al); c.drawImage(s.c, co.x + s.x, co.y + s.y, s.w, s.h); c.globalAlpha = 1; } continue; }
+    for (const co of corpses) { if (co.type) { if (co.x < x0 - 60 || co.x > x1 + 60 || co.y < y0 - 60 || co.y > y1 + 90) continue; const Fw = wfOf(co.type), q = co.t / fallT(co), f = 'd' + co.n + b36(Math.min(Fw.d - 1, q * (Fw.d - 1) + .5 | 0)), s = sprites.get(co.key + f) || warriorSprite(co.type, co.color, co.dir, f, mayDraw()), al = Math.min(1, (co.life - co.t) / 1.6); if (q < 1) L.push({ s, x: co.x, y: co.y, k: co.y, al }); else { c.globalAlpha = Math.max(0, al); c.drawImage(s.c, co.x + s.x, co.y + s.y, s.w, s.h); c.globalAlpha = 1; } continue; }
       const a = Math.max(0, 1 - co.t / 2.6), f = Math.min(1, co.t * 4); c.save(); c.globalAlpha = a; c.translate(co.x, co.y - (co.air ? 33 * Math.max(0, 1 - co.t * 2) : 0)); c.rotate(f * 1.35); c.scale(1, 1 - f * .25); c.drawImage(co.s.c, co.s.x, co.s.y, co.s.w, co.s.h); c.restore(); }
     drawChips(c, false); const bars = [];
     for (const b of G.blds) { if (b.covered || !seesB(b, me) || b.x + b.size * 16 + 40 < x0 || b.x - b.size * 16 - 20 > x1 || b.y + b.size * 16 < y0 - 10 || b.y - b.size * 16 - 70 > y1) continue; const sel = S.sel.has(b.id); if (sel || S.hover === b.id) { const h = b.size * 16 + 2; c.strokeStyle = b.owner === me ? '#d9ffb0' : b.owner < 0 ? '#fff0c0' : '#ffb3a0'; c.lineWidth = 1.8; const q = 9; c.beginPath(); for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { c.moveTo(b.x + sx * h, b.y + sy * (h - q)); c.lineTo(b.x + sx * h, b.y + sy * h); c.lineTo(b.x + sx * (h - q), b.y + sy * h); } c.stroke(); }

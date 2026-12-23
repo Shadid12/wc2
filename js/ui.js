@@ -215,6 +215,7 @@ const LORE_CAST = {
     ['u', 'tinker', 'wick', 0, 1, 'Harvester'],
     ['u', 'warrior', 'wick', 0, 1, 'Warrior'],
     ['u', 'swordsman', 'wick', 0, 1, 'Swordsman'],
+    ['u', 'knight', 'wick', 0, 1, 'Mounted Knight'],
     ['u', 'mender', 'wick', 0, 1, 'Lampmender'],
     ['u', 'hound', 'wick', 0, 1, 'Clockhound'],
     ['u', 'kiln', 'wick', 0, 1, 'Kilnwalker'],
@@ -311,7 +312,7 @@ function mainMenu() {
 function initDemo() {
   G = null; demo = new Game({ size: 72, seed: 4242, demo: true, players: [{ faction: 'wick', color: 0 }, { faction: 'gloam', color: 1 }] }); demo.recount(); View.init(demo, $('oT').value === 'frost' ? 'frost' : 'rust'); demo.spawn = 0;
 }
-function demoSpawn(first) { const c = 36; for (const o of [0, 1]) { const n = demo.units.filter(u => u.owner === o).length; if (n > 8 && !first) continue; const L = o ? ['barkhide', 'quillback', 'barkhide', 'strider', 'quillback', 'elder', 'seer', 'bilecap', 'barkhide', 'moth'] : ['warrior', 'crossbowman', 'swordsman', 'ramrider', 'crossbowman', 'kiln', 'mender', 'thumper', 'swordsman', 'kite']; L.forEach((t, i) => { const u = demo.addU(t, o, c + (o ? 1 : -1) * ((first ? 4 : 13) + (i > 4 ? 3 : 0)), c - 7 + (i % 5) * 2); demo.order([u], { t: 'amove', x: c + (o ? -3 : 3), y: c - 7 + (i % 5) * 2 }); }); } }
+function demoSpawn(first) { const c = 36; for (const o of [0, 1]) { const n = demo.units.filter(u => u.owner === o).length; if (n > 8 && !first) continue; const L = o ? ['barkhide', 'quillback', 'barkhide', 'strider', 'quillback', 'elder', 'seer', 'bilecap', 'barkhide', 'moth'] : ['warrior', 'crossbowman', 'swordsman', 'knight', 'crossbowman', 'kiln', 'mender', 'thumper', 'swordsman', 'kite']; L.forEach((t, i) => { const u = demo.addU(t, o, c + (o ? 1 : -1) * ((first ? 4 : 13) + (i > 4 ? 3 : 0)), c - 7 + (i % 5) * 2); demo.order([u], { t: 'amove', x: c + (o ? -3 : 3), y: c - 7 + (i % 5) * 2 }); }); } }
 let loadJob = 0;
 function begin(o) {
   menuScreen('loading', false);

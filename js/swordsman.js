@@ -373,7 +373,7 @@ const Swordsman = (() => {
           const v = sub(e, p), z = dot(v, axis(R, 2)), gap = dot(v, axis(R, 0)) + r;
           if (z > lo && z < hi && gap > 0) { e = add(e, axis(R, 0), -gap); d = norm(sub(e, q)); }
         }
-        if (e[2] < .75) e[2] = .75;
+        const low = o.floor ? o.floor(e) : .75; if (e[2] < low) e[2] = low;
         q = e;
       }
       const y = norm(add(side, d, -dot(side, d))), n = norm(cross(y, d));
@@ -390,7 +390,7 @@ const Swordsman = (() => {
           const armMid = mix(S.arms[1].sh, S.arms[1].elbow, .55), av = sub(v, armMid), ad = len(av);
           if (ad < 3.4 && ad > .01) v = add(armMid, av, 3.4 / ad);
         }
-        if (v[2] < .65) v[2] = .65;
+        const low = o.floor ? o.floor(v) - .1 : .65; if (v[2] < low) v[2] = low;
         row.push(v);
         tn.push((j & 1 ? 1.13 : j % FOLDS ? .94 - .38 * g : .98 - .15 * g) + amp * .15 * g * sin(ph - i * .88 + j * 1.45));
       }
@@ -521,7 +521,11 @@ const Swordsman = (() => {
 
   // ---------- Full Armored Swordsman Assembly
   function draw(m, p) {
-    const o = pose(p.act, p.t, p.n), S = solve(o), along = (a, b, t) => mix(a, b, t);
+    const o = pose(p.act, p.t, p.n); wear(m, o, solve(o));
+  }
+  // Hangs the whole armour on a solved skeleton. The Mounted Knight wears it too.
+  function wear(m, o, S) {
+    const along = (a, b, t) => mix(a, b, t);
 
     // 1. LEGS: Tailored breeches, winged steel poleyns (knee cops), articulated greaves & lamed sabatons
     for (const L of S.legs) {
@@ -679,5 +683,5 @@ const Swordsman = (() => {
   M.swordsman = (m, p) => draw(m, p);
   // The vector, posing and plate helpers are shared with crossbowman.js
   const kit = { add, sub, dot, len, norm, cross, mix, clamp, mul, cols, axis, euler, reach, track, copy, bump, plate, plateXZ };
-  return { MOVES, FALLS, STRIDE, FRAMES, COMBO, COMBO_B, pose, solve, bladeAt, kit };
+  return { MOVES, FALLS, STRIDE, FRAMES, COMBO, COMBO_B, pose, solve, bladeAt, wear, kit };
 })();
