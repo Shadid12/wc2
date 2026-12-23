@@ -8,7 +8,7 @@ const FACTIONS = {
   wick: {
     name: 'Wick Concord', worker: 'tinker', caster: 'mender',
     blurb: 'Marshfolk and their living Wicker Kin. Heavy armor, long-range engines and healers. Keep Harvesters on site until construction is complete.',
-    units: ['tinker', 'warrior', 'bolter', 'hound', 'ramrider', 'thumper', 'mender', 'kite', 'kiln'],
+    units: ['tinker', 'warrior', 'swordsman', 'bolter', 'hound', 'ramrider', 'thumper', 'mender', 'kite', 'kiln'],
   },
   gloam: {
     name: 'Gloamroot', worker: 'grubber', caster: 'seer', grows: true,
@@ -21,6 +21,7 @@ const unit = (id, f, o) => U[id] = Object.assign({ id, f, ar: 0, rng: 1.5, sight
 // ---- Wick Concord
 unit('tinker', 'wick', { name: 'Harvester', cls: 'worker', tools: true, hp: 40, dmg: 4, spd: 2.7, cost: [50, 0, 0], time: 12, from: 'hall', key: 'T', desc: 'Wicker-clad worker who gathers resources, builds and repairs. Male and female Harvesters train in turn.' });
 unit('warrior', 'wick', { name: 'Warrior', cls: 'melee', moves: 4, hp: 70, ar: 3, dmg: 10, cd: 1.15, spd: 2.5, cost: [75, 0, 0], time: 15, from: 'barracks', key: 'R', desc: 'Armored axe fighter. Holds the front line with a shield lit from the family lamp.' });
+unit('swordsman', 'wick', { name: 'Swordsman', cls: 'melee', moves: 5, hp: 115, ar: 5, dmg: 17, cd: 1.1, spd: 2.5, cost: [115, 30, 0], sup: 2, time: 19, from: 'barracks', key: 'S', req: { up: 'armor' }, desc: 'Gilded heavy infantry in a plumed morion and Hussar pelisse. High armor and lethal saber combos.' });
 unit('bolter', 'wick', { name: 'Bolter', cls: 'ranged', hp: 45, dmg: 9, cd: 1.35, rng: 5, sight: 8, aa: true, proj: 'bolt', spd: 2.5, cost: [65, 35, 0], time: 17, from: 'barracks', key: 'B', req: { b: ['mill'] }, desc: 'Marsh crossbowman. Years of keeping herons off the eel ponds pay off against flyers.' });
 unit('hound', 'wick', { name: 'Clockhound', cls: 'scout', hp: 50, ar: 1, dmg: 6, cd: .8, spd: 4.6, sight: 10, cost: [55, 15, 0], time: 11, from: 'barracks', key: 'C', desc: 'Fast wind-up scout. Bred by the village locksmith to chase poachers. Runs down workers.' });
 unit('ramrider', 'wick', { name: 'Ramrider', cls: 'cav', hp: 125, ar: 4, dmg: 15, cd: 1.2, spd: 3.9, cost: [120, 60, 0], sup: 2, time: 24, from: 'stable', key: 'R', bonus: 'ranged', desc: 'Heavy cavalry. +6 damage to ranged units, casters and engines.' });
@@ -57,7 +58,7 @@ const BUILD_MENU = ['hall', 'farm', 'barracks', 'mill', 'smithy', 'tower', 'siph
 
 const up = (id, o) => UP[id] = Object.assign({ id, max: 1 }, o);
 up('melee', { at: 'smithy', key: 'E', max: 2, name: 'Edge and weight', desc: '+2 damage to melee troops, cavalry and heavies per level.', cost: [[110, 50, 0], [180, 100, 30]], time: 40 });
-up('armor', { at: 'smithy', key: 'R', max: 2, name: 'Plate and bark', desc: '+1 armor to all troops per level.', cost: [[120, 60, 0], [190, 120, 30]], time: 45 });
+up('armor', { at: 'smithy', key: 'R', max: 2, name: 'Plate and bark', desc: '+1 armor to all troops per level.', wdesc: '+1 armor to all troops per level. Unlocks Swordsmen at the Muster Yard.', cost: [[120, 60, 0], [190, 120, 30]], time: 45 });
 up('ranged', { at: 'mill', key: 'R', max: 2, name: 'Keen points', desc: '+2 damage to ranged troops, flyers and towers per level.', cost: [[100, 80, 0], [170, 140, 30]], time: 40 });
 up('range', { at: 'mill', key: 'L', f: 'wick', name: 'Long lenses', desc: 'Bolters and Bolt Towers gain +1 range.', cost: [[140, 120, 20]], time: 45, req: { tier: 2 } });
 up('regen', { at: 'mill', key: 'H', f: 'gloam', name: 'Heartwood', desc: 'All Gloamroot troops slowly regrow health.', cost: [[140, 120, 20]], time: 45, req: { tier: 2 } });

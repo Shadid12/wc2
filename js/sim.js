@@ -80,7 +80,7 @@ class Game {
   // ---------- rules
   can(p, cost) { return cost.every((c, i) => p.res[i] >= c); }
   pay(p, cost, s = 1) { cost.forEach((c, i) => p.res[i] -= c * s); }
-  missing(p, req) { const m = []; if (req.tier && p.tier < req.tier) m.push(bname('hall', p.f, req.tier)); for (const b of req.b || []) if (!p.have[b]) m.push(bname(b, p.f)); return m; }
+  missing(p, req) { const m = []; if (req.tier && p.tier < req.tier) m.push(bname('hall', p.f, req.tier)); for (const b of req.b || []) if (!p.have[b]) m.push(bname(b, p.f)); if (req.up && !p.up[req.up]) { const r = UP[req.up]; if (!p.have[r.at]) m.push(bname(r.at, p.f)); m.push(r.name); } return m; }
   lvl(o, id) { return o < 0 ? 0 : this.players[o].up[id] || 0; }
   dmgOf(e) { const d = e.d; let v = d.dmg || 0; if (e.k === 'b') return v + 2 * this.lvl(e.owner, 'ranged'); if (['ranged', 'air'].includes(d.cls)) v += 2 * this.lvl(e.owner, 'ranged'); else if (['melee', 'cav', 'heavy', 'scout'].includes(d.cls)) v += 2 * this.lvl(e.owner, 'melee'); return v; }
   armOf(e) { return e.d.ar + (e.k === 'u' && e.d.cls !== 'worker' ? this.lvl(e.owner, 'armor') : 0); }
@@ -282,7 +282,7 @@ class Game {
         if (q.k === 'u') {
           const r = b.rally, sx = b.tx + (r ? Math.max(0, Math.min(b.size - 1, Math.floor(r.x) - b.tx)) : b.size >> 1), sy = r && r.y < b.ty ? b.ty - 1 : b.ty + b.size; const u = this.addU(q.id, b.owner, sx, Math.min(this.n - 1, sy)); p.stat.made++; this.ev('ready', u.x, u.y, { owner: b.owner, unit: q.id });
           if (r) { const e = r.id && this.get(r.id); if (u.d.cls === 'worker' && e && (e.d.neutral || e.type === 'siphon')) this.order([u], { t: 'harvest', id: e.id }); else if (u.d.cls === 'worker' && r.tree !== undefined) this.order([u], { t: 'harvest', i: r.tree }); else this.order([u], { t: 'move', x: r.x, y: r.y }); }
-        } else if (q.k === 'r') { p.up[q.id] = (p.up[q.id] || 0) + 1; this.ev('research', b.x, b.y, { owner: b.owner, name: UP[q.id].name }); }
+        } else if (q.k === 'r') { p.up[q.id] = (p.up[q.id] || 0) + 1; const extra = q.id === 'armor' && p.f === 'wick' && p.up[q.id] === 1 ? ' — Swordsmen unlocked' : ''; this.ev('research', b.x, b.y, { owner: b.owner, name: UP[q.id].name + extra }); }
         else { const t = B.hall.tiers[b.tier]; b.tier++; b.hp += t.hp - b.mhp; b.mhp = t.hp; this.ev('research', b.x, b.y, { owner: b.owner, name: bname('hall', p.f, b.tier) }); }
         this.recount();
       }
@@ -310,7 +310,7 @@ class Game {
   strike(u, t) {
     const d = u.d; if (d.cls === 'bomb') { this.burst(u.x, u.y, d.splash, d.dmg, u, false, 3); this.ev('burst', u.x, u.y); u.hp = 0; this.kill(u, null); return; }
     if (d.proj) return this.shoot(u, t);
-    this.ev('hit', (u.x + t.x) / 2, (u.y + t.y) / 2 - 8, { heavy: d.cls === 'heavy' || d.cls === 'cav' });
+    this.ev('hit', (u.x + t.x) / 2, (u.y + t.y) / 2 - 8, { heavy: d.cls === 'heavy' || d.cls === 'cav' || (u.type === 'swordsman' && (u.vsB ? u.combo % 5 & 1 : u.combo % 5 === 4)) });
     let v = this.dmgOf(u); if (d.bonus && this.soft(t)) v += 6; this.hurt(t, v, u);
     if (d.splash) for (const o of [...this.units]) if (o !== t && this.hostile(u.owner, o) && !o.hidden && !o.d.air && Math.hypot(o.x - t.x, o.y - t.y) < d.splash * TILE * 1.4) this.hurt(o, v * .5, u);
   }

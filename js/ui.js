@@ -71,7 +71,7 @@ function buildCmds() {
     const female = id === 'tinker' && harvesterPreview(best()).get(null);
     add({ k: d.key, ic: img('u', id, 1, female), female, name: d.name, desc: d.desc + ` Supply ${d.sup}.`, cost: d.cost, miss: G.missing(p, d.req), fn: () => go('u', id) });
   }
-  for (const r of Object.values(UP)) { if (r.at !== b.type || (r.f && r.f !== p.f)) continue; const l = p.up[r.id] || 0; if (l >= r.max) continue; add({ k: r.key, ic: svg(r.id), name: r.name + (r.max > 1 ? ` ${l + 1}` : ''), desc: r.desc, cost: r.cost[l], miss: G.missing(p, r.req || (l ? { tier: 2 } : {})), fn: () => go('r', r.id) }); }
+  for (const r of Object.values(UP)) { if (r.at !== b.type || (r.f && r.f !== p.f)) continue; const l = p.up[r.id] || 0; if (l >= r.max) continue; add({ k: r.key, ic: svg(r.id), name: r.name + (r.max > 1 ? ` ${l + 1}` : ''), desc: (p.f === 'wick' && !l && r.wdesc) || r.desc, cost: r.cost[l], miss: G.missing(p, r.req || (l ? { tier: 2 } : {})), fn: () => go('r', r.id) }); }
   if (b.type === 'hall' && B.hall.tiers[b.tier]) add({ k: 'U', ic: img('b', 'hall', b.tier + 1), name: `Raise to ${bname('hall', p.f, b.tier + 1)}`, desc: b.tier === 1 ? 'Unlocks cavalry, casters and siege engines.' : 'Unlocks flyers and heavies.', cost: B.hall.tiers[b.tier].cost, miss: G.missing(p, b.tier === 1 ? { b: ['barracks'] } : { b: ['smithy'] }), fn: () => go('t') });
   if (FACTIONS[p.f].units.some(i => U[i].from === b.type)) add({ k: 'Y', ic: svg('rally'), name: 'Rally point', desc: 'New troops gather there. Right-clicking the ground does the same.', fn: () => setMode({ t: 'rally', hint: 'Choose a rally point' }) });
   if (b.q.length) add({ k: 'Escape', kl: 'Esc', ic: svg('cancel'), name: 'Cancel last in queue', desc: 'Full refund.', fn: () => G.cancel(b, b.q.length - 1) }); return L;
@@ -210,17 +210,66 @@ function menuSheet(origin, content) {
   ($('sheet').querySelector('[tabindex="-1"]') || $('hB')).focus({ preventScroll: true });
   $('sheet').scrollTop = 0;
 }
-$('wickLore').onclick = () => menuSheet($('wickLore'), $('wickTale').innerHTML);
+const LORE_CAST = {
+  wick: [
+    ['u', 'tinker', 'wick', 0, 1, 'Harvester'],
+    ['u', 'warrior', 'wick', 0, 1, 'Warrior'],
+    ['u', 'swordsman', 'wick', 0, 1, 'Swordsman'],
+    ['u', 'mender', 'wick', 0, 1, 'Lampmender'],
+    ['u', 'hound', 'wick', 0, 1, 'Clockhound'],
+    ['u', 'kiln', 'wick', 0, 1, 'Kilnwalker'],
+  ],
+  gloam: [
+    ['u', 'grubber', 'gloam', 3, 1, 'Grubber'],
+    ['u', 'barkhide', 'gloam', 3, 1, 'Barkhide'],
+    ['u', 'puffling', 'gloam', 3, 1, 'Puffling'],
+    ['u', 'seer', 'gloam', 3, 1, 'Mire Seer'],
+    ['u', 'moth', 'gloam', 3, 1, 'Duskmoth'],
+    ['u', 'elder', 'gloam', 3, 1, 'Elderstump'],
+  ],
+  marsh: [
+    ['b', 'hall', 'wick', 0, 3, 'Grand Pharos'],
+    ['b', 'hall', 'gloam', 3, 3, 'Worldroot'],
+    ['b', 'mine', '', 0, 1, 'Ore Seam'],
+    ['b', 'vent', '', 0, 1, 'Aether Vent'],
+  ],
+};
+function openLore(origin, tab = cfg.f || 'wick') {
+  const tpl = { wick: 'wickTale', gloam: 'gloamTale', marsh: 'marshTale' };
+  const tabs = [['wick', 'lamp', 'Wick Concord'], ['gloam', 'tree', 'Gloamroot'], ['marsh', 'eye', 'The Three Fens']];
+  menuSheet(origin, `<h2 tabindex="-1">Chronicles of Lowmarsh</h2>
+    <div class="loreTabs" role="tablist" aria-label="Lore chapters">
+      ${tabs.map(([k, ic, label]) => `<button type="button" role="tab" data-ltab="${k}" aria-selected="${k === tab}"><svg aria-hidden="true"><use href="#${ic}"/></svg>${label}</button>`).join('')}
+    </div>
+    <div id="loreBody"></div>`);
+  const renderTab = k => {
+    for (const b of $('sheet').querySelectorAll('[data-ltab]')) b.setAttribute('aria-selected', String(b.dataset.ltab === k));
+    const cast = LORE_CAST[k].map(([kind, id, f, col, tier, label]) =>
+      `<figure class="portrait" data-f="${f || 'marsh'}"><img alt="" src="${View.icon(kind, id, f, col, tier)}"><figcaption>${label}</figcaption></figure>`
+    ).join('');
+    const story = $(tpl[k]).innerHTML.replace(/<h2[^>]*>([\s\S]*?)<\/h2>/, '<h3>$1</h3>');
+    $('loreBody').innerHTML = `<div class="loreCast">${cast}</div>${story}`;
+  };
+  renderTab(tab);
+  $('sheet').querySelector('.loreTabs').onclick = e => {
+    const b = e.target.closest('[data-ltab]');
+    if (b) { Snd.play('click'); renderTab(b.dataset.ltab); }
+  };
+}
+$('lore').onclick = () => openLore($('lore'), cfg.f);
+$('wickLore').onclick = () => openLore($('wickLore'), cfg.f);
 $('how').onclick = () => menuSheet($('how'), howHtml);
 $('credits').onclick = () => menuSheet($('credits'), `<h2>Credits</h2>
-  <p><strong>Menu artwork</strong><br>Thomas Cole, <em>The Course of Empire: Destruction</em> (1836). Public domain, via Wikimedia Commons.</p>
+  <p><strong>Menu tableau</strong><br><em>Twilight on the Spillway</em> — live Lowmarsh painting and raytraced sculptures of the Wick Concord and the Gloamroot.</p>
   <p><strong>Wick Concord music</strong><br>March of the Wicker Kin<br>Where the Willow Bends</p>
-  <p><strong>Menu lettering</strong><br>Cinzel by Natanael Gama, SIL Open Font License.</p>`);
+  <p><strong>Typography</strong><br>Grenze Gotisch &amp; Grenze by Omnibus-Type, SIL Open Font License.</p>`);
 function finishGame(win) { ended = true; paused = true; Snd.play(win ? 'win' : 'lose'); const t = G.time | 0; sheet(`<h2>${win ? 'Victory' : 'Defeat'}</h2><p>${win ? 'The last enemy structure has fallen' : 'Your last structure has fallen'} after ${t / 60 | 0} min ${t % 60} s.</p><table><tr><th>Side</th><th>Trained</th><th>Killed</th><th>Lost</th><th>Razed</th><th>Gathered</th></tr>${G.players.map((p, i) => `<tr><td><i class="gem" style="background:${TEAM_COLORS[p.color][0]}"></i> ${FACTIONS[p.f].name}${i === me ? ' (you)' : ''}</td><td>${p.stat.made}</td><td>${p.stat.kills}</td><td>${p.stat.lost}</td><td>${p.stat.razed}</td><td>${p.stat.got.reduce((a, b) => a + b)}</td></tr>`).join('')}</table><div class="row"><button class="big" id="eN">New battle</button><button id="eR">Play this map again</button><button id="eL">Look around</button></div>`); $('eN').onclick = quit; $('eR').onclick = () => begin(last); $('eL').onclick = () => { $('modal').hidden = true; paused = false; say('The fog is lifted. Use Menu to leave.'); }; }
 
 // ---------- start and stop
 function sides() {
   document.body.dataset.side = cfg.f;
+  const loreSpan = $('wickLore')?.querySelector('span');
+  if (loreSpan) loreSpan.textContent = `${FACTIONS[cfg.f].name} lore`;
   if (!$('sides').children.length) $('sides').innerHTML = Object.entries(FACTIONS).map(([k, f]) => `
     <button type="button" data-f="${k}">
       <span class="crest"><svg aria-hidden="true" viewBox="0 0 100 110"><use href="#${k === 'wick' ? 'lamp' : 'tree'}"/></svg></span>
@@ -262,7 +311,7 @@ function mainMenu() {
 function initDemo() {
   G = null; demo = new Game({ size: 72, seed: 4242, demo: true, players: [{ faction: 'wick', color: 0 }, { faction: 'gloam', color: 1 }] }); demo.recount(); View.init(demo, $('oT').value === 'frost' ? 'frost' : 'rust'); demo.spawn = 0;
 }
-function demoSpawn(first) { const c = 36; for (const o of [0, 1]) { const n = demo.units.filter(u => u.owner === o).length; if (n > 8 && !first) continue; const L = o ? ['barkhide', 'quillback', 'barkhide', 'strider', 'quillback', 'elder', 'seer', 'bilecap', 'barkhide', 'moth'] : ['warrior', 'bolter', 'warrior', 'ramrider', 'bolter', 'kiln', 'mender', 'thumper', 'warrior', 'kite']; L.forEach((t, i) => { const u = demo.addU(t, o, c + (o ? 1 : -1) * ((first ? 4 : 13) + (i > 4 ? 3 : 0)), c - 7 + (i % 5) * 2); demo.order([u], { t: 'amove', x: c + (o ? -3 : 3), y: c - 7 + (i % 5) * 2 }); }); } }
+function demoSpawn(first) { const c = 36; for (const o of [0, 1]) { const n = demo.units.filter(u => u.owner === o).length; if (n > 8 && !first) continue; const L = o ? ['barkhide', 'quillback', 'barkhide', 'strider', 'quillback', 'elder', 'seer', 'bilecap', 'barkhide', 'moth'] : ['warrior', 'bolter', 'swordsman', 'ramrider', 'bolter', 'kiln', 'mender', 'thumper', 'swordsman', 'kite']; L.forEach((t, i) => { const u = demo.addU(t, o, c + (o ? 1 : -1) * ((first ? 4 : 13) + (i > 4 ? 3 : 0)), c - 7 + (i % 5) * 2); demo.order([u], { t: 'amove', x: c + (o ? -3 : 3), y: c - 7 + (i % 5) * 2 }); }); } }
 let loadJob = 0;
 function begin(o) {
   menuScreen('loading', false);

@@ -5,20 +5,22 @@ const View = (() => {
   const big = d => d.cls === 'heavy' || d.cls === 'air' || d.cls === 'siege';
   const grow = d => ['worker', 'melee', 'ranged', 'caster', 'bomb', 'scout'].includes(d.cls) ? 1.26 : d.cls === 'cav' ? 1.06 : d.cls === 'heavy' ? 1.1 : 1;
   const W6 = [0, .87, .87, 0, -.87, -.87];
-  // Warrior frames: i idle, w march, k + move for blows, d + way of falling; the last character is the frame in base 36.
-  // Combos flow from one move into the next; against walls it mostly chops
+  // Skeletal fighter frames: i idle, w march, k + move for blows, d + way of falling; the last character is the frame in base 36.
+  // Combos flow from one move into the next; against walls they favour heavy chops and cleaves
   const WF = { i: 30, w: 12, k: 16, d: 16 }, FALL_T = [1.3, 1.1], LIE = 7, b36 = n => n.toString(36);
-  const COMBO = [0, 1, 2, 3, 1, 2, 0, 3, 0, 2], COMBO_B = [0, 0, 1, 0, 2], moveOf = u => u.vsB ? COMBO_B[u.combo % 5] : COMBO[u.combo % 10];
+  const COMBO = [0, 1, 2, 3, 1, 2, 0, 3, 0, 2], COMBO_B = [0, 0, 1, 0, 2];
+  const rigOf = type => type === 'swordsman' ? Swordsman : Warrior, wfOf = type => rigOf(type).FRAMES || WF;
+  const moveOf = u => { const R = rigOf(u.type), cb = R.COMBO_B || COMBO_B, c = R.COMBO || COMBO; return u.vsB ? cb[u.combo % cb.length] : c[u.combo % c.length]; };
   // The simulation frees a fighter soon after the blow lands. Spread the follow-through over the whole
-  // cooldown instead, so the axe is drawn back under its own weight rather than freezing between blows.
+  // cooldown instead, so the weapon is drawn back under its own weight rather than freezing between blows.
   function blowPhase(u) {
     if (u.moving || u.combo === undefined) return -1; const cd = u.d.cd / (u.buffs.frenzy ? 1.5 : 1), T = Math.min(.62, u.d.cd * .8), e = cd - u.cd;
     if (u.atk >= 0 && u.atk < .5) return u.atk; if (!u.landed || u.cd <= 0) return -1; const q = Math.max(0, Math.min(1, (e - T / 2) / Math.max(.1, cd * .97 - T / 2))); return q >= 1 ? -1 : .5 + .5 * Math.pow(q, .8);
   }
   function warriorFrame(u, time) {
-    const a = blowPhase(u); if (a >= 0) return 'k' + moveOf(u) + b36(Math.min(WF.k - 1, a * WF.k | 0));
-    if (u.moving) return 'w' + b36(Math.floor((u.anim / (Warrior.STRIDE * 4 * grow(u.d)) + u.id * .37) * WF.w) % WF.w);
-    return 'i' + b36(Math.floor((time / 4.2 + u.id * .37) * WF.i) % WF.i);
+    const F = wfOf(u.type), R = rigOf(u.type), a = blowPhase(u); if (a >= 0) return 'k' + moveOf(u) + b36(Math.min(F.k - 1, a * F.k | 0));
+    if (u.moving) return 'w' + b36(Math.floor((u.anim / (R.STRIDE * 4 * grow(u.d)) + u.id * .37) * F.w) % F.w);
+    return 'i' + b36(Math.floor((time / (u.type === 'swordsman' ? 4.8 : 4.2) + u.id * .37) * F.i) % F.i);
   }
   // Work contacts land at the simulation cycle boundary. The first stroke starts at rest.
   const HF = [18, 14, 12], strides = 10, breaths = [0, 1, 2, 1, 0, 3, 4, 3];
@@ -34,7 +36,7 @@ const View = (() => {
   }
   function poseOf(f, d) {
     if (f[0] === 'h') return { w: 0, tool: +f[1], a: parseInt(f[2], 36) / HF[f[1]], t: 0, carry: null };
-    if (d.moves) { const n = parseInt(f[f.length - 1], 36), t = n / WF[f[0]]; return f[0] === 'k' ? { act: 'blow', n: +f[1], t: (n + .5) / WF.k } : f[0] === 'd' ? { act: 'fall', n: +f[1], t: n / (WF.d - 1) } : { act: f[0] === 'w' ? 'walk' : 'idle', t }; }
+    if (d.moves) { const F = wfOf(d.id), n = parseInt(f[f.length - 1], 36), t = n / F[f[0]]; return f[0] === 'k' ? { act: 'blow', n: +f[1], t: (n + .5) / F.k } : f[0] === 'd' ? { act: 'fall', n: +f[1], t: n / (F.d - 1) } : { act: f[0] === 'w' ? 'walk' : 'idle', t }; }
     const n = +f[1] || 0, carry = f[2] ? +f[2] : null;
     if (d.tools) {
       if (f[0] === 'i') return { w: 0, breath: [0, .65, 1, -.65, -1][n], carry };
@@ -45,7 +47,7 @@ const View = (() => {
   }
   const unitKey = (type, color, dir, female) => type + (female ? ':f' : '') + color + dir;
   function unitSprite(type, color, dir, frame, female = false) {
-    const k = unitKey(type, color, dir, female) + frame; let s = sprites.get(k); if (s) return s; const d = U[type], g = grow(d), b = big(d) ? [-50, -70, 78, 40] : d.cls === 'cav' ? [-46, -64, 70, 40] : d.moves ? [-46, -56, 64, 46] : [-40, -52, 60, 38];
+    const k = unitKey(type, color, dir, female) + frame; let s = sprites.get(k); if (s) return s; const d = U[type], g = grow(d), b = big(d) ? [-50, -70, 78, 40] : d.cls === 'cav' ? [-46, -64, 70, 40] : type === 'swordsman' ? [-56, -64, 74, 50] : d.moves ? [-46, -56, 64, 46] : [-40, -52, 60, 38];
     const m = new R3.Model(); M[type](m, { ...poseOf(frame, d), female }); const c = R3.render(m, { yaw: dir * Math.PI / 4, box: b, scale: SS * g, team: TEAM_COLORS[color], shadow: !d.air, crop: true }); s = { c: c.c, x: b[0] * g + c.px / SS, y: b[1] * g + c.py / SS, w: c.w / SS, h: c.h / SS }; sprites.set(k, s); return s;
   }
   function bldSprite(type, f, color, tier = 1) {
@@ -76,7 +78,7 @@ const View = (() => {
       M[id](m, { w: 0, a: -1, t: .2, carry: null, female });
       const c = U[id].cls, r = big(U[id]) ? 27 : c === 'cav' ? 25 : c === 'scout' || c === 'bomb' ? 14 : 15;
       const y = big(U[id]) ? -14 : c === 'cav' ? -20 : c === 'scout' || c === 'bomb' ? -10 : -14;
-      o = U[id].tools ? { portrait: true, yaw: 1.19, box: [-9, -29, 11, -9] } : U[id].moves ? { portrait: true, yaw: 1.12, box: [-12, -35, 14, -9] } : { yaw: .75, box: [-r + 1, y - r, r + 1, y + r] };
+      o = U[id].tools ? { portrait: true, yaw: 1.19, box: [-9, -29, 11, -9] } : id === 'swordsman' ? { portrait: true, yaw: 1.02, box: [-15.5, -39, 13.5, -11.5] } : U[id].moves ? { portrait: true, yaw: 1.12, box: [-12, -35, 14, -9] } : { yaw: .75, box: [-r + 1, y - r, r + 1, y + r] };
     } else { (BM.any[id] || BM[f][id])(m, tier); const h = B[id].size * 16 + 8, up = id === 'tower' ? 18 : id === 'hall' ? 30 : 14; o = { box: [-h, -h - up, h + 2, h - up + 2] }; }
     o.scale = 88 / (o.box[2] - o.box[0]); o.team = TEAM_COLORS[color] || TEAM_COLORS[0]; o.shadow = false; o.canvas = true; const url = R3.render(m, o).toDataURL(); icons.set(k, url); return url;
   }
@@ -84,10 +86,10 @@ const View = (() => {
     const must = Fire.prep(), later = []; const seen = new Set();
     for (const p of g.players) { const key = p.f + p.color; if (seen.has(key)) continue; seen.add(key); const F = FACTIONS[p.f]; for (const b of Object.keys(BM[p.f])) must.push(() => bldSprite(b, p.f, p.color)); later.push(() => bldSprite('hall', p.f, p.color, 2), () => bldSprite('hall', p.f, p.color, 3)); for (const s of [2, 3, 4]) must.push(() => bldSprite(F.grows ? 'sprout' : 'site', p.f, p.color, s));
       F.units.concat(p.f === 'gloam' ? ['thrall'] : []).forEach((id, i) => {
-        const d = U[id], walk = Array.from({ length: d.moves ? WF.w : d.tools ? strides : 6 }, (_, n) => 'w' + b36(n));
+        const d = U[id], Fw = d.moves ? wfOf(id) : WF, walk = Array.from({ length: d.moves ? Fw.w : d.tools ? strides : 6 }, (_, n) => 'w' + b36(n));
         const strikes = d.tools ? HF.flatMap((n, t) => Array.from({ length: n }, (_, q) => 'h' + t + q.toString(36)))
-          : d.moves ? [...Array.from({ length: d.moves * WF.k }, (_, q) => 'k' + (q / WF.k | 0) + b36(q % WF.k)), ...Array.from({ length: 2 * WF.d }, (_, q) => 'd' + (q / WF.d | 0) + b36(q % WF.d))] : ['a0', 'a1', 'a2', 'a3', 'a4', 'a5'];
-        const extra = d.tools ? ['i1', 'i2', 'i3', 'i4', ...[0, 1, 2].flatMap(c => walk.map(w => w + c))] : d.moves ? Array.from({ length: WF.i - 1 }, (_, n) => 'i' + b36(n + 1)) : [];
+          : d.moves ? [...Array.from({ length: d.moves * Fw.k }, (_, q) => 'k' + (q / Fw.k | 0) + b36(q % Fw.k)), ...Array.from({ length: 2 * Fw.d }, (_, q) => 'd' + (q / Fw.d | 0) + b36(q % Fw.d))] : ['a0', 'a1', 'a2', 'a3', 'a4', 'a5'];
+        const extra = d.tools ? ['i1', 'i2', 'i3', 'i4', ...[0, 1, 2].flatMap(c => walk.map(w => w + c))] : d.moves ? Array.from({ length: Fw.i - 1 }, (_, n) => 'i' + b36(n + 1)) : [];
         for (const fr of ['i0', ...walk, ...extra, ...strikes]) for (let dir = 0; dir < 8; dir++) {
           const jobs = i === 0 && (fr === 'i0' || walk.includes(fr)) ? must : later;
           jobs.push(() => unitSprite(id, p.color, dir, fr));
@@ -156,36 +158,68 @@ const View = (() => {
       case 'shot': if (e.kind === 'shell') { puff(x, y, 26, 8, ['#d9d2c6', '#9a928a'], 30, .7, 4, 30, -10); } break;
     }
   }
-  // Dust when a falling warrior's body and then the loose axe reach the ground
+  // Dust when a falling fighter's body and then the loose weapon reach the ground
   function landing(co) {
-    const F = Warrior.FALLS[co.n], q = co.t / FALL_T[co.n], a = co.dir * Math.PI / 4, ca = Math.cos(a), sa = Math.sin(a), at = (f, s) => [co.x + (f * ca - s * sa) * 1.26, co.y + (f * sa + s * ca) * 1.26], dust = ['#b49b74', '#8d7a5c', '#cdb891'];
+    const F = rigOf(co.type).FALLS[co.n], q = co.t / FALL_T[co.n], a = co.dir * Math.PI / 4, ca = Math.cos(a), sa = Math.sin(a), at = (f, s) => [co.x + (f * ca - s * sa) * 1.26, co.y + (f * sa + s * ca) * 1.26], dust = ['#b49b74', '#8d7a5c', '#cdb891'];
     if (!co.thud && q >= F.thud) { co.thud = 1; for (const f of co.n ? [-4, -14, -20] : [4, 12, 20]) puff(...at(f, 0), 1, 6, dust, 46, .55, 3, 14, 6); }
     if (!co.clang && q >= F.clang) { co.clang = 1; const p = at(co.n ? -12 : 14, co.n ? 24 : 18); puff(...p, 2, 4, '#fff1c4', 60, .22, 1.2); puff(...p, 1, 4, dust, 30, .4, 2.2, 10, 6); }
   }
   // Frames are drawn on demand within a small budget; until one is ready the nearest finished pose stands in
   function warriorSprite(type, color, dir, f, draw) {
-    const key = unitKey(type, color, dir); let s = sprites.get(key + f); if (s) return s; if (draw) return unitSprite(type, color, dir, f); const h = f.slice(0, -1), n = parseInt(f[f.length - 1], 36);
-    for (let q = 1; q < WF[f[0]]; q++) { s = sprites.get(key + h + b36(Math.max(0, n - q))) || (f[0] !== 'k' && sprites.get(key + h + b36(Math.min(WF[f[0]] - 1, n + q)))); if (s) return s; }
+    const key = unitKey(type, color, dir), F = wfOf(type); let s = sprites.get(key + f); if (s) return s; if (draw) return unitSprite(type, color, dir, f); const h = f.slice(0, -1), n = parseInt(f[f.length - 1], 36);
+    for (let q = 1; q < F[f[0]]; q++) { s = sprites.get(key + h + b36(Math.max(0, n - q))) || (f[0] !== 'k' && sprites.get(key + h + b36(Math.min(F[f[0]] - 1, n + q)))); if (s) return s; }
     return sprites.get(key + 'i0') || unitSprite(type, color, dir, 'i0');
   }
   function stepFx(dt) { Fire.step(dt); stepChips(dt); for (let i = sparks.length; i--;) { const p = sparks[i]; if ((p.t += dt) > p.l) { sparks.splice(i, 1); continue; } p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 260 * dt; } for (let i = parts.length; i--;) { const p = parts[i]; p.t += dt; if (p.t > p.l) { parts[i] = parts[parts.length - 1]; parts.pop(); continue; } p.x += p.vx * dt; p.y += p.vy * dt; p.z = Math.max(0, p.z + p.vz * dt); p.vz -= p.g * dt; } for (const a of [corpses, stains, fx, ruins]) { for (const o of a) o.t += dt; } for (let i = ruins.length; i--;) if (ruins[i].t > ruins[i].l) ruins.splice(i, 1); for (let i = corpses.length; i--;) { const co = corpses[i]; if (co.type) landing(co); if (co.t > co.life) corpses.splice(i, 1); } while (stains[0] && (stains[0].t > 40 || stains.length > 120)) stains.shift(); for (let i = fx.length; i--;) if (fx[i].t > (fx[i].see ? 4 : fx[i].l)) fx.splice(i, 1); }
 
-  // ---------- axe trail: samples the same skeleton as the sprite, so the streak follows the real blade
+  // ---------- weapon trail: samples the same skeleton as the sprite, so streaks and lunges follow the real blade
   const sparks = [];
   function trail(c, u, x, y) {
-    const mv = moveOf(u), ph = Math.min(1, ((blowPhase(u) * WF.k | 0) + .5) / WF.k), g = grow(u.d), a = u.dir * Math.PI / 4, ca = Math.cos(a), sa = Math.sin(a), pr = p => [x + (p[0] * ca - p[1] * sa) * g, y + (p[0] * sa + p[1] * ca) * g - p[2] * .75 * g];
-    const at = t => Warrior.solve(Warrior.pose('blow', t, mv)), bash = Warrior.MOVES[mv].bash;
-    if (ph >= .5 && u.sparked !== u.combo) { // contact: sparks fly on along the swing, dust jumps from the planted boot
-      u.sparked = u.combo; const S = at(.5), p = bash ? S.shield.p : Warrior.axeAt(S, 10, 8), q0 = pr(bash ? [p[0] - 6, p[1], p[2]] : Warrior.axeAt(at(.45), 10, 8)), q = pr(p), n = Math.hypot(q[0] - q0[0], q[1] - q0[1]) || 1;
-      for (let i = 0; i < 9 && sparks.length < 200; i++) { const v = 70 + Math.random() * 130, w = Math.atan2(q[1] - q0[1], q[0] - q0[0]) + (Math.random() - .5) * 2.2; sparks.push({ x: q[0], y: q[1], vx: Math.cos(w) * v, vy: Math.sin(w) * v - 30, t: 0, l: .14 + Math.random() * .2 }); }
-      const f = S.legs[mv === 2 ? 0 : 1].ankle, [fx, fy] = pr([f[0] + 3, f[1], 0]); puff(fx, fy, 1, 5, ['#b49b74', '#cdb891'], 34, .4, 2, 10, 8);
+    const R = rigOf(u.type), F = wfOf(u.type), sword = u.type === 'swordsman';
+    const mv = moveOf(u), ph = Math.min(1, ((blowPhase(u) * F.k | 0) + .5) / F.k), g = grow(u.d), a = u.dir * Math.PI / 4, ca = Math.cos(a), sa = Math.sin(a), pr = p => [x + (p[0] * ca - p[1] * sa) * g, y + (p[0] * sa + p[1] * ca) * g - p[2] * .75 * g];
+    const at = t => R.solve(R.pose('blow', t, mv)), Mv = R.MOVES[mv], bash = Mv.bash, thrust = Mv.thrust, heavy = Mv.heavy;
+    if (ph >= .5 && u.sparked !== u.combo) { // contact: sparks fly on along the swing or lunge, dust jumps from the planted boot
+      u.sparked = u.combo; const S = at(.5);
+      const hitPt = s => bash ? s.shield.p : sword ? R.bladeAt(s, thrust ? 23.8 : 19.2, thrust ? -.86 : .8) : R.axeAt(s, 10, 8);
+      const p = hitPt(S), q0 = pr(bash ? [p[0] - 6, p[1], p[2]] : hitPt(at(.44))), q = pr(p), n = (heavy ? 14 : 10);
+      for (let i = 0; i < n && sparks.length < 220; i++) { const v = (heavy ? 85 : 70) + Math.random() * 135, w = Math.atan2(q[1] - q0[1], q[0] - q0[0]) + (Math.random() - .5) * (thrust ? 1.3 : 2.2); sparks.push({ x: q[0], y: q[1], vx: Math.cos(w) * v, vy: Math.sin(w) * v - 30, t: 0, l: .15 + Math.random() * .22 }); }
+      const f = S.legs[mv === 2 ? 0 : 1].ankle, [fx, fy] = pr([f[0] + 3, f[1], 0]); puff(fx, fy, 1, thrust || heavy ? 7 : 5, ['#b49b74', '#cdb891'], 38, .42, 2.1, 11, 8);
     }
     if (bash) { const q = (ph - .47) / .16; if (q < 0 || q > 1) return; const S = at(ph), p = S.shield.p, f = S.shield.R, s = pr([p[0] + f[0] * 3, p[1] + f[3] * 3, p[2]]); c.strokeStyle = `rgba(255,240,190,${.9 * (1 - q)})`; c.lineWidth = 2.6 * (1 - q) + .6; c.beginPath(); for (let i = -3; i <= 3; i++) { const an = a + i * .42, r0 = 7 + q * 7, r1 = 11 + q * 14 - Math.abs(i); c.moveTo(s[0] + Math.cos(an) * r0, s[1] + Math.sin(an) * r0 * .8); c.lineTo(s[0] + Math.cos(an) * r1, s[1] + Math.sin(an) * r1 * .8); } c.stroke(); return; }
-    // A crescent of air: widest and brightest at the blade, thinning to nothing where the swing began
-    const end = Math.min(ph, .62), start = Math.max(.38, ph - .15), fade = ph > .58 ? Math.max(0, 1 - (ph - .58) / .14) : 1; if (end <= start || fade <= 0) return; const N = 18; let last = null;
+    if (thrust) {
+      const q = (ph - .41) / .24; if (q < 0 || q > 1) return;
+      const fade = q < .35 ? q / .35 : Math.max(0, 1 - (q - .35) / .65), S = at(ph);
+      const tip = pr(R.bladeAt(S, 24.4, -.88)), mid = pr(R.bladeAt(S, 11, 0)), tail = pr(R.bladeAt(at(Math.max(.34, ph - .1)), 2, 0));
+      const dx = tip[0] - tail[0], dy = tip[1] - tail[1], L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L;
+      c.fillStyle = `rgba(220,238,255,${.45 * fade})`; c.beginPath();
+      c.moveTo(tip[0], tip[1]); c.lineTo(mid[0] + nx * 2.6, mid[1] + ny * 2.6); c.lineTo(tail[0], tail[1]); c.lineTo(mid[0] - nx * 2.6, mid[1] - ny * 2.6); c.closePath(); c.fill();
+      c.strokeStyle = `rgba(255,253,242,${.88 * fade})`; c.lineWidth = 2.1 * fade + .5; c.beginPath(); c.moveTo(tail[0], tail[1]); c.lineTo(tip[0], tip[1]); c.stroke();
+      // Slipstream shock cone & star glint at the piercing tip
+      c.strokeStyle = `rgba(245,214,135,${.55 * fade})`; c.lineWidth = 1.1; c.beginPath();
+      for (const s of [-1, 1]) { c.moveTo(tip[0] - dx * .12, tip[1] - dy * .12); c.lineTo(tip[0] - dx * .46 + nx * 5.5 * s, tip[1] - dy * .46 + ny * 5.5 * s); }
+      if (ph >= .47 && ph <= .6) for (const r of [5.5 * fade, 3.2 * fade]) { c.moveTo(tip[0] - r, tip[1]); c.lineTo(tip[0] + r, tip[1]); c.moveTo(tip[0], tip[1] - r); c.lineTo(tip[0], tip[1] + r); }
+      c.stroke(); return;
+    }
+    // A crescent of air: widest and brightest at the blade tip, thinning to nothing where the swing began
+    const end = Math.min(ph, sword ? .64 : .62), start = Math.max(sword ? .35 : .38, ph - (sword ? .17 : .15)), fade = ph > .58 ? Math.max(0, 1 - (ph - .58) / .15) : 1;
+    if (end <= start || fade <= 0) return; const N = sword ? 20 : 18; let last = null;
     for (let i = 0; i <= N; i++) {
-      const S = at(start + (end - start) * i / N), k = i / N, p = [pr(Warrior.axeAt(S, 14.6, 7.4)), pr(Warrior.axeAt(S, 10, 9)), pr(Warrior.axeAt(S, 12.5 - 7 * k, 8 - 3 * k))];
-      if (last) { const fill = (m, n, col) => { c.fillStyle = col; c.beginPath(); c.moveTo(...last[m]); c.lineTo(...p[m]); c.lineTo(...p[n]); c.lineTo(...last[n]); c.fill(); }; fill(0, 2, `rgba(255,236,196,${.42 * fade * k * k})`); fill(0, 1, `rgba(255,253,244,${.7 * fade * k * k})`); } last = p;
+      const S = at(start + (end - start) * i / N), k = i / N;
+      const p = sword
+        ? [pr(R.bladeAt(S, 24.2, -.86)), pr(R.bladeAt(S, 19.6, .74)), pr(R.bladeAt(S, 13.5 - 3 * k, .6)), pr(R.bladeAt(S, 6.4, .3))]
+        : [pr(R.axeAt(S, 14.6, 7.4)), pr(R.axeAt(S, 10, 9)), pr(R.axeAt(S, 12.5 - 7 * k, 8 - 3 * k))];
+      if (last) {
+        const fill = (m, n, col) => { c.fillStyle = col; c.beginPath(); c.moveTo(...last[m]); c.lineTo(...p[m]); c.lineTo(...p[n]); c.lineTo(...last[n]); c.fill(); };
+        if (sword) {
+          fill(2, 3, `rgba(236,192,98,${(.22 + (heavy ? .14 : 0)) * fade * k * k})`);
+          fill(0, 2, `rgba(${heavy ? '255,232,176' : '216,236,252'},${.45 * fade * k * k})`);
+          fill(0, 1, `rgba(255,254,246,${.82 * fade * k * k})`);
+        } else {
+          fill(0, 2, `rgba(255,236,196,${.42 * fade * k * k})`);
+          fill(0, 1, `rgba(255,253,244,${.7 * fade * k * k})`);
+        }
+      }
+      last = p;
     }
   }
   function drawSparks(c) { c.lineCap = 'round'; for (const p of sparks) { const f = 1 - p.t / p.l; c.strokeStyle = `rgba(255,${190 + 60 * f | 0},${90 + 130 * f | 0},${f})`; c.lineWidth = .5 + 1.1 * f; c.beginPath(); c.moveTo(p.x, p.y); c.lineTo(p.x - p.vx * .035, p.y - p.vy * .035); c.stroke(); } }
@@ -208,7 +242,7 @@ const View = (() => {
     const ring = (x, y, rx, ry, own, dash) => { c.strokeStyle = own ? '#d9ffb0' : '#ffb3a0'; c.lineWidth = 1.6; c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, 7); c.stroke(); };
     // A falling warrior is still among the standing, so sort him with them until he is down
     const tMade = performance.now(); let made = 0; const mayDraw = () => { if (made && !S.load && (made > 2 || performance.now() - tMade > 7)) return false; made++; return true; };
-    for (const co of corpses) { if (co.type) { if (co.x < x0 - 60 || co.x > x1 + 60 || co.y < y0 - 60 || co.y > y1 + 90) continue; const q = co.t / FALL_T[co.n], f = 'd' + co.n + b36(Math.min(WF.d - 1, q * (WF.d - 1) + .5 | 0)), s = sprites.get(co.key + f) || warriorSprite(co.type, co.color, co.dir, f, mayDraw()), al = Math.min(1, (co.life - co.t) / 1.6); if (q < 1) L.push({ s, x: co.x, y: co.y, k: co.y, al }); else { c.globalAlpha = Math.max(0, al); c.drawImage(s.c, co.x + s.x, co.y + s.y, s.w, s.h); c.globalAlpha = 1; } continue; }
+    for (const co of corpses) { if (co.type) { if (co.x < x0 - 60 || co.x > x1 + 60 || co.y < y0 - 60 || co.y > y1 + 90) continue; const Fw = wfOf(co.type), q = co.t / FALL_T[co.n], f = 'd' + co.n + b36(Math.min(Fw.d - 1, q * (Fw.d - 1) + .5 | 0)), s = sprites.get(co.key + f) || warriorSprite(co.type, co.color, co.dir, f, mayDraw()), al = Math.min(1, (co.life - co.t) / 1.6); if (q < 1) L.push({ s, x: co.x, y: co.y, k: co.y, al }); else { c.globalAlpha = Math.max(0, al); c.drawImage(s.c, co.x + s.x, co.y + s.y, s.w, s.h); c.globalAlpha = 1; } continue; }
       const a = Math.max(0, 1 - co.t / 2.6), f = Math.min(1, co.t * 4); c.save(); c.globalAlpha = a; c.translate(co.x, co.y - (co.air ? 33 * Math.max(0, 1 - co.t * 2) : 0)); c.rotate(f * 1.35); c.scale(1, 1 - f * .25); c.drawImage(co.s.c, co.s.x, co.s.y, co.s.w, co.s.h); c.restore(); }
     drawChips(c, false); const bars = [];
     for (const b of G.blds) { if (b.covered || !seesB(b, me) || b.x + b.size * 16 + 40 < x0 || b.x - b.size * 16 - 20 > x1 || b.y + b.size * 16 < y0 - 10 || b.y - b.size * 16 - 70 > y1) continue; const sel = S.sel.has(b.id); if (sel || S.hover === b.id) { const h = b.size * 16 + 2; c.strokeStyle = b.owner === me ? '#d9ffb0' : b.owner < 0 ? '#fff0c0' : '#ffb3a0'; c.lineWidth = 1.8; const q = 9; c.beginPath(); for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { c.moveTo(b.x + sx * h, b.y + sy * (h - q)); c.lineTo(b.x + sx * h, b.y + sy * h); c.lineTo(b.x + sx * (h - q), b.y + sy * h); } c.stroke(); }
