@@ -79,7 +79,9 @@ const View = (() => {
   // Fires and lamps are out while a building is only remembered through the fog
   function townLife(c, type, x, y, tier, color, time, lit, busy = false, seed = 0) {
     const W = WickTown[type]; for (const p of W.parts(tier)) { const s = partSprite(p, tier, color, lit && (busy || !p.busy) ? Math.floor(time * p.fps) % p.n : 0); c.drawImage(s.c, x + s.x, y + s.y, s.w, s.h); }
-    if (!lit) return; W.FIRES.forEach(([fx, fy, h = 10], i) => Fire.hearth(c, x + fx, y + fy - .5, h, i * 7 + 3 + seed)); W.LANTERNS.forEach(([lx, ly, lz], i) => Fire.lamp(c, x + lx, y + ly - lz * .75, 13, .5, i * 5 + 1 + seed)); for (const [sx, sy, sz] of W.SMOKE || []) Fire.chimney(x + sx, y + sy, sz * .75);
+    if (!lit) return; W.FIRES.forEach(([fx, fy, h = 10], i) => Fire.hearth(c, x + fx, y + fy - .5, h, i * 7 + 3 + seed)); W.LANTERNS.forEach(([lx, ly, lz], i) => Fire.lamp(c, x + lx, y + ly - lz * .75, 13, .5, i * 5 + 1 + seed));
+    // Fire.over projects each particle's world height when drawing it.
+    for (const [sx, sy, sz] of W.SMOKE || []) Fire.chimney(x + sx, y + sy, sz);
   }
   function scenery(kind, v) { const k = kind + theme + v; let s = sprites.get(k); if (s) return s; const m = new R3.Model(); SCN[kind](m, theme, v); const b = [-22, -54, 40, 20]; s = { c: R3.render(m, { box: b, scale: SS }), x: b[0], y: b[1], w: 62, h: 74 }; sprites.set(k, s); return s; }
   // Things a harvester sets out to split logs: block, growing wood pile, and the basket taken off their back
@@ -106,14 +108,14 @@ const View = (() => {
       const c = U[id].cls, r = big(U[id]) ? 27 : c === 'cav' ? 25 : c === 'scout' || c === 'bomb' ? 14 : 15;
       const y = big(U[id]) ? -14 : c === 'cav' ? -20 : c === 'scout' || c === 'bomb' ? -10 : -14;
       o = id === 'thumper' ? { portrait: true, yaw: 1.16, box: [-28, -43, 26, 11] } : U[id].tools ? { portrait: true, yaw: 1.19, box: [-9, -29, 11, -9] } : id === 'swordsman' ? { portrait: true, yaw: 1.02, box: [-15.5, -39, 13.5, -11.5] } : id === 'knight' ? { portrait: true, yaw: .72, box: [-21, -58, 27, -10] } : id === 'crossbowman' ? { portrait: true, yaw: 1.05, box: [-9.5, -34, 9.5, -15] } : U[id].moves ? { portrait: true, yaw: 1.12, box: [-12, -35, 14, -9] } : { yaw: .75, box: [-r + 1, y - r, r + 1, y + r] };
-    } else { (BM.any[id] || BM[f][id])(m, tier); const h = B[id].size * 16 + 8, up = id === 'tower' ? 18 : id === 'hall' ? 30 : 14; o = { box: [-h, -h - up, h + 2, h - up + 2] }; }
+    } else { (BM.any[id] || BM[f][id])(m, tier); const h = B[id].size * 16 + 8, up = id === 'tower' ? 18 : id === 'hall' ? 30 : 14; o = { box: (f === 'wick' && WickTown[id]?.iconBox) || [-h, -h - up, h + 2, h - up + 2] }; }
     o.scale = 88 / (o.box[2] - o.box[0]); o.team = TEAM_COLORS[color] || TEAM_COLORS[0]; o.shadow = false; o.canvas = true; const url = R3.render(m, o).toDataURL(); icons.set(k, url); return url;
   }
   function prewarm(g) { // most needed sprites first; the rest trickle in while you play
     const must = Fire.prep(), later = []; const seen = new Set();
     for (const p of g.players) { const key = p.f + p.color; if (seen.has(key)) continue; seen.add(key); const F = FACTIONS[p.f]; for (const b of Object.keys(BM[p.f])) must.push(() => bldSprite(b, p.f, p.color)); if (p.f === 'wick') later.push(() => bldSprite('farm', p.f, p.color, 2)); later.push(() => bldSprite('hall', p.f, p.color, 2), () => bldSprite('hall', p.f, p.color, 3));
       if (p.f === 'wick') for (const t of [1, 2, 3]) for (const q of WickHall.parts(t)) for (let i = 0; i < q.n; i++) (t === 1 ? must : later).push(() => partSprite(q, t, p.color, i));
-      if (p.f === 'wick') for (const w of ['farm', 'barracks']) for (const q of WickTown[w].parts(2)) for (let i = 0; i < q.n; i++) later.push(() => partSprite(q, 1, p.color, i));
+      if (p.f === 'wick') for (const w of ['farm', 'barracks', 'mill']) for (const q of WickTown[w].parts(2)) for (let i = 0; i < q.n; i++) later.push(() => partSprite(q, 1, p.color, i));
       for (const s of [2, 3, 4]) must.push(() => bldSprite(F.grows ? 'sprout' : 'site', p.f, p.color, s));
       F.units.concat(p.f === 'gloam' ? ['thrall'] : []).forEach((id, i) => {
         const d = U[id], Fw = d.moves ? wfOf(id) : WF, walk = Array.from({ length: d.moves ? Fw.w : d.tools ? strides : 6 }, (_, n) => 'w' + b36(n));
@@ -323,12 +325,12 @@ const View = (() => {
     drawChips(c, false); const bars = [];
     for (const b of G.blds) { if (b.covered || !seesB(b, me) || b.x + b.size * 16 + 40 < x0 || b.x - b.size * 16 - 20 > x1 || b.y + b.size * 16 < y0 - 10 || b.y - b.size * 16 - 70 > y1) continue; const sel = S.sel.has(b.id); if (sel || S.hover === b.id) { const h = b.size * 16 + 2; c.strokeStyle = b.owner === me ? '#d9ffb0' : b.owner < 0 ? '#fff0c0' : '#ffb3a0'; c.lineWidth = 1.8; const q = 9; c.beginPath(); for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { c.moveTo(b.x + sx * h, b.y + sy * (h - q)); c.lineTo(b.x + sx * h, b.y + sy * h); c.lineTo(b.x + sx * (h - q), b.y + sy * h); } c.stroke(); }
       const p = b.owner >= 0 ? G.players[b.owner] : null, key = b.y + b.size * 16 - 14;
-      const granary = b.type === 'farm' && p && p.f === 'wick';
-      const stage = granary && !b.done ? Math.min(3, Math.floor(b.prog * 4)) : undefined;
+      const town = p?.f === 'wick' && WickTown[b.type];
+      const stage = town?.buildHeights && !b.done ? Math.min(3, Math.floor(b.prog * 4)) : undefined;
       if (stage !== undefined) {
         put(bldSprite(b.type, p.f, p.color, b.tier, stage), b.x, b.y, key);
-        if (stage >= 2) {
-          const load = WickTown.farm.hoist, frame = Math.min(load.n - 1, Math.floor((b.prog * 4 - stage) * load.n));
+        if (stage >= 2 && town.hoist) {
+          const load = town.hoist, frame = Math.min(load.n - 1, Math.floor((b.prog * 4 - stage) * load.n));
           put(partSprite(load, stage, p.color, frame), b.x, b.y, key + .01);
         }
       } else {
@@ -336,7 +338,7 @@ const View = (() => {
         if (b.done || b.prog > .22) { const s = bldSprite(b.type, p ? p.f : '', p ? p.color : 0, b.tier); L.push({ s, x: b.x, y: b.y, k: key, clip: b.done ? 1 : (b.prog - .22) / .78, grow: b.grow && !b.done, fire: b.done && b.owner >= 0 && (b.hp < b.mhp * BURN || Fire.has(b.id)) && (b.vis || b.owner === me) ? b : null, life: b.done && living(b) ? { type: b.type, tier: b.tier, color: p.color, t: time + b.id * 1.7, lit: b.vis || b.owner === me, busy: b.owner === me && b.q && b.q.length > 0, seed: b.id % 50 } : null }); }
       }
       if (b.owner >= 0 && (sel || S.hover === b.id || b.hp < b.mhp * .98 || !b.done) && (b.vis || b.owner === me)) {
-        const height = granary ? WickTown.farm.buildHeights[stage] ?? (b.tier > 1 ? 79 : 69) : b.size * 16 + 14;
+        const height = town?.buildHeights ? town.buildHeights[stage] ?? town.height(b.tier) : b.size * 16 + 14;
         bars.push([b, b.x, b.y - height, b.size * 11]);
       }
     }

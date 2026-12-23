@@ -330,10 +330,11 @@ const WickTown = (() => {
   BM.wick.barracks = barracks; BM.wick.farm = farm;
   return {
     hall: WickHall,
+    mill: createWickMill({ STAND, man, hang }),
     barracks: { parts: () => PARTS.barracks, FIRES: [[21, 29, 11], [44.4, 6.6, 5]], LANTERNS: [[-34, 5, 9.6], [-18, 5, 9.6]], SMOKE: [[1, -26, 52], [46, -5, 30]] },
     farm: {
       parts: farmParts, FIRES: [], LANTERNS: [],
-      buildHeights: [46, 56, 61, 69],
+      buildHeights: [46, 56, 61, 69], height: tier => tier > 1 ? 79 : 69,
       hoist: { id: 'farmHoist', n: 32, box: () => [10, -17, 23, 20], build: hoist },
     },
   };
