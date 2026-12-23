@@ -73,13 +73,16 @@ class Brain {
     const g = this.g, p = this.p, h = this.hall, T = g.time, c = g.n / 2; const dx = c - h.tx, dy = c - h.ty, L = Math.hypot(dx, dy) || 1, gx = Math.round(h.tx + 2 + dx / L * 9), gy = Math.round(h.ty + 2 + dy / L * 9); const val = a => a.reduce((s, u) => s + u.d.sup, 0);
     const scout = this.A.find(u => u.d.cls === 'scout'); if (scout && !scout.order && this.scouted < 3) { this.scouted++; const m = g.map.starts[(this.scouted + p.i) % 4]; g.order([scout], { t: 'move', x: m[0] + 6, y: m[1] + 6 }); }
     if (p.raid && T - p.raid.t < 4 && Math.hypot(p.raid.x - h.tx, p.raid.y - h.ty) < 26) { const d = this.A.filter(u => (!this.attacking || Math.hypot(u.tx - h.tx, u.ty - h.ty) < 24) && !u.auto && !(u.order && u.order.def)); if (d.length) g.order(d, { t: 'amove', x: p.raid.x, y: p.raid.y, def: 1 }); if (!this.attacking) return; }
+    const keepHome = Math.floor(this.A.length * this.d.homeFraction);
     if (this.attacking) {
-      const team = this.A.filter(u => this.team.has(u.id)); if (!team.length || (this.d.up && val(team) < this.start * .3)) { this.attacking = null; if (team.length) g.order(team, { t: 'move', x: gx, y: gy }); this.next = T + 50; return; }
+      const team = this.A.filter(u => this.team.has(u.id)); if (!team.length || (this.d.up && val(team) < this.start * .3)) { this.attacking = null; if (team.length) g.order(team, { t: 'move', x: gx, y: gy }); this.next = T + this.d.regroup; return; }
       // regroup if strung out, otherwise push on to the next building
       const idle = team.filter(u => !u.order && !u.auto); if (idle.length > team.length * .4) { const t = this.target(team[0]); if (t) g.order(idle, { t: 'amove', x: t[0], y: t[1] }); }
-      for (const u of this.A) if (!this.team.has(u.id) && val(this.A) - val(team) >= 8 && !u.order) { this.team.add(u.id); g.order([u], { t: 'amove', x: team[0].tx, y: team[0].ty }); } return;
+      const reinforcements = this.A.filter(u => !this.team.has(u.id)).slice(keepHome);
+      if (val(reinforcements) >= 8) for (const u of reinforcements) if (!u.order) { this.team.add(u.id); g.order([u], { t: 'amove', x: team[0].tx, y: team[0].ty }); }
+      return;
     }
-    if (T > this.next && val(this.A) >= Math.min(this.wave, 60) || p.sup > 112) { const team = this.A.filter(u => u.d.cls !== 'scout'); const t = team[0] && this.target(team[0]); if (t) { this.attacking = true; this.team = new Set(team.map(u => u.id)); this.start = val(team); this.wave += this.d.grow; g.order(team, { t: 'amove', x: t[0], y: t[1] }); } return; }
+    if (T > this.next && val(this.A) >= Math.min(this.wave, 60) || p.sup > 112) { const team = this.A.filter(u => u.d.cls !== 'scout').slice(keepHome); const t = team[0] && this.target(team[0]); if (t) { this.attacking = true; this.team = new Set(team.map(u => u.id)); this.start = val(team); this.wave += this.d.grow; g.order(team, { t: 'amove', x: t[0], y: t[1] }); } return; }
     const stray = this.A.filter(u => !u.order && !u.auto && Math.hypot(u.tx - gx, u.ty - gy) > 7); if (stray.length) g.order(stray, { t: 'move', x: gx, y: gy });
   }
   target(u) { let b = null, bd = 1e9; for (const t of this.g.blds) if (t.owner >= 0 && t.owner !== this.p.i) { const d = this.g.gd(u.tx, u.ty, this.g.rect(t, 0)) + (t.type === 'hall' ? -3 : 0); if (d < bd) { bd = d; b = t; } } if (!b) return null; const f = this.g.freeNear(b.tx + (b.size >> 1), b.ty + b.size); return f; }

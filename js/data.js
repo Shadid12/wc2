@@ -78,8 +78,8 @@ const CREW = { extra: .6, max: 5 };
 const crewRate = (n, grows) => { n = Math.min(n, CREW.max); return grows ? .87 + CREW.extra * n : n ? 1 + CREW.extra * (n - 1) : 0; };
 const RES = ['ore', 'timber', 'aether'], RES_NAME = ['Ore', 'Timber', 'Aether'];
 const DIFF = {
-  easy: { name: 'Gentle', think: 2.2, workers: 11, wave: 7, grow: 4, first: 420, income: 1, up: false },
-  normal: { name: 'Steady', think: 1, workers: 18, wave: 11, grow: 7, first: 270, income: 1, up: true },
-  hard: { name: 'Ruthless', think: .5, workers: 25, wave: 14, grow: 9, first: 210, income: 1.25, up: true },
+  easy: { name: 'Gentle', think: 2.2, workers: 11, wave: 7, grow: 4, first: 420, regroup: 65, homeFraction: .15, income: 1, up: false },
+  normal: { name: 'Steady', think: 1, workers: 18, wave: 11, grow: 7, first: 270, regroup: 50, homeFraction: 0, income: 1, up: true },
+  hard: { name: 'Ruthless', think: .5, workers: 25, wave: 14, grow: 9, first: 210, regroup: 50, homeFraction: 0, income: 1.25, up: true },
 };
 const bname = (type, f, tier = 1) => { const n = B[type].names; if (typeof n === 'string') return n; const v = n[f]; return Array.isArray(v) ? v[tier - 1] : v; };
