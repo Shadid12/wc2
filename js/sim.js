@@ -285,7 +285,12 @@ class Game {
           const r = b.rally, sx = b.tx + (r ? Math.max(0, Math.min(b.size - 1, Math.floor(r.x) - b.tx)) : b.size >> 1), sy = r && r.y < b.ty ? b.ty - 1 : b.ty + b.size; const u = this.addU(q.id, b.owner, sx, Math.min(this.n - 1, sy)); p.stat.made++; this.ev('ready', u.x, u.y, { owner: b.owner, unit: q.id });
           if (r) { const e = r.id && this.get(r.id); if (u.d.cls === 'worker' && e && (e.d.neutral || e.type === 'siphon')) this.order([u], { t: 'harvest', id: e.id }); else if (u.d.cls === 'worker' && r.tree !== undefined) this.order([u], { t: 'harvest', i: r.tree }); else this.order([u], { t: 'move', x: r.x, y: r.y }); }
         } else if (q.k === 'r') { p.up[q.id] = (p.up[q.id] || 0) + 1; const extra = q.id === 'armor' && p.f === 'wick' && p.up[q.id] === 1 ? ' — Swordsmen unlocked' : ''; this.ev('research', b.x, b.y, { owner: b.owner, name: UP[q.id].name + extra }); }
-        else { const t = b.d.tiers[b.tier]; b.tier++; b.hp += t.hp - b.mhp; b.mhp = t.hp; this.ev('research', b.x, b.y, { owner: b.owner, name: bname(b.type, p.f, b.tier) }); }
+        else {
+          const t = b.d.tiers[b.tier]; b.tier++; b.hp += t.hp - b.mhp; b.mhp = t.hp;
+          // Only this tower gains the new weapon. The shared definition also serves Spit Spires.
+          if (t.volley) b.d = { ...b.d, hp: t.hp, dmg: t.dmg, volley: t.volley };
+          this.ev('research', b.x, b.y, { owner: b.owner, name: bname(b.type, p.f, b.tier) });
+        }
         this.recount();
       }
     }
@@ -318,9 +323,11 @@ class Game {
   }
   shoot(e, t) {
     const d = e.d, sp = { bolt: 480, quill: 400, shell: 230, bile: 210, spark: 330, thorn: 300, spore: 300, arc: 700, dust: 260 }[d.proj]; const z = e.k === 'b' ? 46 : d.air ? 44 : 14;
-    this.shots.push({ x: e.x, y: e.y, z0: z, sx: e.x, sy: e.y, tx: t.x, ty: t.y, tid: d.splash ? 0 : t.id, tz: t.k === 'b' ? 14 : t.d.air ? 40 : 10, src: e.id, owner: e.owner, dmg: this.dmgOf(e), splash: d.splash, poison: d.poison, kind: d.proj === 'bolt' && e.k === 'b' && this.players[e.owner].f === 'gloam' ? 'bile' : d.proj, sp, t: 0, cls: d.cls, T: Math.max(.08, Math.hypot(t.x - e.x, t.y - e.y) / sp) });
+    const shot = { x: e.x, y: e.y, z0: z, sx: e.x, sy: e.y, tx: t.x, ty: t.y, tid: d.splash ? 0 : t.id, tz: t.k === 'b' ? 14 : t.d.air ? 40 : 10, src: e.id, owner: e.owner, dmg: this.dmgOf(e), splash: d.splash, poison: d.poison, kind: d.proj === 'bolt' && e.k === 'b' && this.players[e.owner].f === 'gloam' ? 'bile' : d.proj, sp, t: 0, cls: d.cls, T: Math.max(.08, Math.hypot(t.x - e.x, t.y - e.y) / sp) };
     // Keep the firing direction even if the crew turns or dies while the round is airborne.
-    if (d.proj === 'shell') this.shots[this.shots.length - 1].dir = e.dir;
+    if (d.proj === 'shell') shot.dir = e.dir;
+    if (d.volley) for (let i = 0; i < d.volley; i++) this.shots.push({ ...shot, bow: i });
+    else this.shots.push(shot);
     this.ev('shot', e.x, e.y, { kind: d.proj, dir: e.dir });
   }
   updateShot(s, dt) {

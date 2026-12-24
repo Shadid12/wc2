@@ -53,7 +53,9 @@ const tierUp = (b, f) => { const t = b.d.tiers && b.d.tiers[b.tier]; return t &&
 bld('barracks', { key: 'B', size: 3, hp: 700, cost: [140, 80, 0], time: 36, names: { wick: 'Barracks', gloam: 'Thorn Den' }, desc: 'Trains ground troops and siege engines.' });
 bld('mill', { key: 'M', size: 3, hp: 520, cost: [100, 60, 0], time: 26, drop: 'timber', names: { wick: 'Sawmill', gloam: 'Timber Maw' }, desc: 'Timber drop-off. Unlocks ranged troops and towers.' });
 bld('smithy', { key: 'K', size: 3, hp: 620, cost: [130, 90, 0], time: 32, names: { wick: 'Foundry', gloam: 'Amber Kiln' }, desc: 'Researches weapons and armor.' });
-bld('tower', { key: 'T', size: 2, hp: 380, cost: [90, 60, 0], time: 26, sight: 10, rng: 7, dmg: 13, cd: 1.1, aa: true, proj: 'bolt', req: { b: ['mill'] }, names: { wick: 'Bolt Tower', gloam: 'Spit Spire' }, desc: 'Shoots ground and air. Sees far.' });
+bld('tower', { key: 'T', size: 2, hp: 380, cost: [90, 60, 0], time: 26, sight: 10, rng: 7, dmg: 13, cd: 1.1, aa: true, proj: 'bolt', req: { b: ['mill'] }, names: { wick: ['Bolt Tower', 'Watchtower'], gloam: 'Spit Spire' }, desc: 'Shoots ground and air. Sees far.',
+  wdesc: 'Shoots ground and air. Upgrade to a fortified Watchtower that fires two arrows per volley.',
+  tiers: [null, { f: 'wick', cost: [160, 110, 0], time: 35, hp: 950, dmg: 18, volley: 2 }] });
 bld('siphon', { key: 'X', size: 3, hp: 480, cost: [90, 60, 0], time: 24, node: 2, names: { wick: 'Aether Pump', gloam: 'Aether Gill' }, desc: 'Must sit on an aether vent. Send workers in to draw aether.' });
 bld('stable', { key: 'R', size: 3, hp: 600, cost: [150, 110, 0], time: 34, req: { tier: 2 }, names: { wick: 'Knight Stables', gloam: 'Strider Pool' }, desc: 'Trains cavalry.' });
 bld('sanctum', { key: 'C', size: 3, hp: 560, cost: [160, 100, 40], time: 36, req: { tier: 2 }, names: { wick: 'Lens Chapel', gloam: 'Mire Shrine' }, desc: 'Trains casters and researches their spells.' });

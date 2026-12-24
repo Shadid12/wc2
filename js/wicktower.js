@@ -1,7 +1,7 @@
 // The Concord lookout. The gallery, ladder and construction scaffold share
 // the same landings. Positions are in model space, with +y towards the gate.
-function createWickTower({ hang, rack }) {
-  const { C, wall, barrel, line, ring, reeds } = WickHall.kit;
+function createWickTower({ hang, rack, pennant, man, STAND }) {
+  const { C, wall, barrel, line, ring, reeds, wheel, basket } = WickHall.kit;
   const { mix, euler, bump, clamp } = Swordsman.kit;
   const { sin, cos, PI } = Math, TAU = PI * 2, rand = i => R3.hash3(i, 37, 9);
   const X = [1, 0, 0], Y = [0, 1, 0], cy = -4, deck = 53;
@@ -37,8 +37,8 @@ function createWickTower({ hang, rack }) {
     for (const s of [-1, 1]) beam(m, [22, 13.4, 33], [22 + 4.6 * s, 13.4, 30], .24, C.rope);
   }
 
-  function shaft(m, stage) {
-    m.post(0, cy, 0, 6.4, 16.1, 14.7, C.stone, 'x');
+  function shaft(m, stage, fortified) {
+    if (!fortified) m.post(0, cy, 0, 6.4, 16.1, 14.7, C.stone, 'x');
     const radius = z => 14.9 - .077 * z, top = stage === 0 ? 10 : stage === 1 ? 27 : 51;
     for (let i = 0; i < 8; i++) {
       const foot = at(i, radius(6), 6);
@@ -51,9 +51,9 @@ function createWickTower({ hang, rack }) {
     if (!stage) return;
     // Each side is a flat woven panel. The centre course is crossed by
     // pairs of split willow strips on the outside of the heavy uprights.
-    for (const [lo, hi] of [[6, 25], [25, 38], [38, 51]]) {
+    for (const [lo, hi] of fortified ? [[22, 36], [36, 51]] : [[6, 25], [25, 38], [38, 51]]) {
       if (stage === 1 && lo > 6) break;
-      const lattice = lo === 25, filled = stage > 2 || (stage === 2 && hi <= 38);
+      const lattice = lo === (fortified ? 36 : 25), filled = stage > 2 || (stage === 2 && hi <= 38);
       if (filled) m.post(0, cy, lo, hi - lo, radius(lo) * .9, radius(hi) * .9, C.wick2, 'r');
       for (let i = 0; i < 8; i++) {
         const a = i * PI / 4, mid = (lo + hi) / 2, r = radius(mid) * cos(PI / 8);
@@ -79,7 +79,7 @@ function createWickTower({ hang, rack }) {
         m.el(...edge(0, hi), 1.32, 1.32, 1.24, C.rope, 't');
       }
     }
-    if (stage === 1) return;
+    if (stage === 1 || fortified) return;
     // Recessed entry to the left of the ladder.
     m.frame(euler(.48), [-6.7, 8.5, 0]);
     m.box(0, .1, 7.7, 4, 1.96, 7.6, C.dark);
@@ -96,7 +96,7 @@ function createWickTower({ hang, rack }) {
     }
   }
 
-  function gallery(m, complete) {
+  function gallery(m, complete, fortified) {
     m.post(0, cy, deck - 2.3, 2.3, 16.5, 16.5, C.wood, 'p');
     beam(m, [-5.3, 8.5, 79], [5.3, 8.5, 79], .83, C.wood);
     for (let i = 0; i < 8; i++) {
@@ -104,7 +104,7 @@ function createWickTower({ hang, rack }) {
       beam(m, at(i, 11.1, 43), p, .95, C.wood2);
       beam(m, p, q, 1.04, C.pale);
       m.post(...p, 9.6, .88, .74, C.wood2);
-      if (complete && i !== 1) {
+      if (complete && (fortified || i !== 1)) {
         m.frame(euler(PI / 2 - i * PI / 4), mix(p, q, .5));
         m.box(0, 0, 4, .6, 6, 3.77, '#c8995f', 'v');
         m.box(0, 0, 8, .87, 6.25, .69, C.pale, 'o');
@@ -117,6 +117,7 @@ function createWickTower({ hang, rack }) {
       beam(m, cap, at(i + 1, 13.4, 82), 1, C.wood2);
       if (!complete) beam(m, at(i, 17.4, 81), [0, cy, 101], .74, C.pale);
     }
+    if (fortified) return;
     ladder(m, [9, 10, deck + 2], [13.6, 20, 0]);
     if (!complete) return;
     // Forked stock support behind the front rail.
@@ -139,7 +140,7 @@ function createWickTower({ hang, rack }) {
     }
   }
 
-  function thatch(m) {
+  function thatch(m, fortified) {
     for (const [z, r, top, n] of [[82, 17.8, 11, 68], [88.1, 12.8, 6, 47], [94.2, 7.7, .8, 29]]) {
       m.post(0, cy, z, 7.5, r, top, straw, 'a');
       for (let i = 0; i < n; i++) {
@@ -150,7 +151,7 @@ function createWickTower({ hang, rack }) {
       }
     }
     for (let i = 0; i < 6; i++) beam(m, at(i * 8 / 6, 7.3, 95.4), at(i * 8 / 6 + 4, 2.6, 105.4), .61, C.wood);
-    for (const s of [-1, 0, 1]) beam(m, [0, cy, 101], [s * 2.4, cy - 1, 109 - Math.abs(s)], .74, C.pale);
+    if (!fortified) for (const s of [-1, 0, 1]) beam(m, [0, cy, 101], [s * 2.4, cy - 1, 109 - Math.abs(s)], .74, C.pale);
     ring(m, [0, cy, 95.7], X, Y, 7.25, 14, .44, C.wood2);
     m.post(0, cy, 100.4, 2.2, 1.86, 1.73, C.rope, 't');
   }
@@ -204,7 +205,7 @@ function createWickTower({ hang, rack }) {
   // The string snaps forward on release, then draws back as the bell's
   // clapper follows the swing. Frame zero is the loaded, resting pose.
   const muzzle = [-9, 12, 65];
-  function alarm(m, tier, f) {
+  function bell(m, f) {
     const a = .62 * sin(TAU * f * 1.5) * (1 - f), clapper = a - .34 * sin(TAU * f * 3) * (1 - f);
     m.frame(euler(0, -a), [0, 9, 79]);
     m.post(0, 0, -4, 4, .72, .72, C.wood2);
@@ -212,6 +213,9 @@ function createWickTower({ hang, rack }) {
     m.post(0, 0, -10.5, 1.6, 3.72, 2.72, '#ffd35f', 'm');
     m.post(0, 0, -5.1, .61, 2.26, 2.11, C.gold, 'm'); m.frame();
     m.el(11 * sin(clapper), 9, 79 - 11.1 * cos(clapper), .93, .93, 1.03, C.wood2);
+  }
+  function alarm(m, tier, f) {
+    bell(m, f);
     const kick = bump(f, 0, .33), draw = f === 0 ? 1 : ease(clamp((f - .18) / .58, 0, 1));
     m.frame(euler(.4, 0, -.13 + .22 * kick), [muzzle[0] + .65 * kick, muzzle[1] - 1.9 * kick, muzzle[2]]);
     m.box(0, -4, 0, .79, 5.2, .74, C.wood, 'o');
@@ -225,16 +229,17 @@ function createWickTower({ hang, rack }) {
   }
 
   // Short sentry walk between the door and the ladder, pausing at each end.
-  function sentry(m, tier, f) {
+  function sentry(m, tier, f, onGuard = false) {
     const half = f < .5 ? 1 : -1, t = f * 2 % 1, walk = clamp(t / .68, 0, 1);
     const turn = ease(clamp((t - .73) / .27, 0, 1)), stride = walk * 4;
-    const x = 1 + half * (10 * walk - 5), bob = .42 * sin(PI * stride) ** 2;
-    m.frame(euler(PI / 2 + half * (turn - .5) * PI), [x, 20, .6]);
+    const x = 1 + half * (10 * walk - 5), bob = onGuard ? .16 * sin(TAU * f * 2) : .42 * sin(PI * stride) ** 2;
+    if (onGuard) m.frame(euler(PI / 2 + .83 * sin(TAU * f)), [4.8, 21, .6]);
+    else m.frame(euler(PI / 2 + half * (turn - .5) * PI), [x, 20, .6]);
     for (const s of [-1, 1]) {
       // Alternate planted feet; the first and last steps bring them together.
       const first = clamp(stride - (s < 0 ? 1 : 0), 0, 1), last = clamp(stride - (s < 0 ? 3 : 2), 0, 1);
-      const lift = sin(PI * first) + sin(PI * last), reach = s < 0 ? 2.5 : 1.5;
-      const step = 2.5 * (reach * ease(first) + (4 - reach) * ease(last) - stride);
+      const lift = onGuard ? 0 : sin(PI * first) + sin(PI * last), reach = s < 0 ? 2.5 : 1.5;
+      const step = onGuard ? s * .48 : 2.5 * (reach * ease(first) + (4 - reach) * ease(last) - stride);
       const foot = [step, s * 1.21, .68 + lift], knee = [.6 + step * .55, s * 1.16, 3 + lift];
       beam(m, [0, s, 6 + bob], knee, 1.03, C.wick2); beam(m, knee, foot, .78, C.wick);
       m.el(...foot, 1.25, .8, .74, C.wood2);
@@ -249,13 +254,149 @@ function createWickTower({ hang, rack }) {
     m.frame();
   }
 
+  // Watchtower: the two archer platforms share a stone gatehouse. The stairs
+  // rise from the courtyard to the new entrance one storey above the gate.
+  const terrace = 22, bows = [[-24.5, 8.4, 34], [25.3, 7.8, 34]];
+  function shield(m, x, y, z, color) {
+    for (const [d, r, c] of [[.5, 3.9, C.wood2], [.76, 3.64, C.gold], [1, 3.13, color]])
+      m.cyl(x, y, z, x, y + d, z, r, r, c, 'n');
+    for (let i = 0; i < 8; i++) {
+      const a = i * PI / 4;
+      m.cyl(x, y + 1, z, x + 2.77 * cos(a), y + 1, z + 2.77 * sin(a), .42, .15, straw);
+    }
+    m.el(x, y + 1.2, z, 1.06, .62, 1.06, C.gold, 'm');
+  }
+  function rampart(m, x, y, width, yaw = 0) {
+    m.frame(euler(yaw + PI / 2), [x, y, terrace]);
+    m.box(0, 0, 3.65, .77, width, 3.65, '#b98a50', 'v');
+    for (const z of [.3, 7.4]) m.box(0, 0, z, 1, width + .6, .64, C.pale);
+    for (const s of [-1, 1]) m.post(0, s * width, -.5, 9.1, .84, .68, C.wood2);
+    m.frame();
+  }
+  function gatehouse(m) {
+    m.el(0, 5, -.47, 32, 26, 1.25, '#b09364', 'n');
+    wall(m, [[-31, 10], [-30, 19], [-26, 24]], 4);
+    wall(m, [[-11, 27], [2, 29], [15, 28], [21, 25]], 4);
+    wall(m, [[29, 18], [31, 10], [30, -6]], 4);
+    m.box(0, -4, 10.5, 27.5, 14.6, 10.5, '#ada794', 'x');
+    m.box(0, -4, 21, 29, 15.6, 1, C.wood2, 'p');
+    for (let i = -6; i <= 6; i++) m.box(i * 4.4, -4, 22, 2.12, 15.3, .33, C.pale, 'o');
+    for (const s of [-1, 1]) {
+      for (const x of [14, 26]) {
+        m.box(s * x, 11.2, 9.6, 1.64, 2, 10, C.stone, 'x', .15, PI / 2);
+        m.box(s * x, 12, 2.5, 2.16, 2.8, 2.55, C.stone2, 'x');
+      }
+      rampart(m, s * 28, -4, 15, PI / 2); rampart(m, s * 20, -19, 8);
+      rampart(m, s * 20, 11, 8);
+      shield(m, s * 24, 11.9, 25.7, 'T'); shield(m, s * 16, 11.9, 25.7, '#668056');
+      for (const y of [-16, 9]) m.post(28 * s, y, terrace, y < 0 ? 27 : 22, .6, .4, C.wood2);
+      beam(m, [s * 15, cy, deck], [s * 21, cy, 87], .56, C.pale);
+      m.el(21 * s, cy, 87, .77, .77, 1.14, C.gold, 'm');
+    }
+    rampart(m, 5, 12, 7); shield(m, 4, 12.8, 25.7, 'T');
+    // Ironbound double gate, lintel and inset wicket above the drawbar.
+    m.box(-20, 11, 9, 5.4, .99, 9.1, C.dark);
+    for (const s of [-1, 1]) {
+      const x = -20 + s * 2.32;
+      m.box(x, 12.1, 7.5, 2.2, .45, 7.2, C.pale, 'p');
+      for (const z of [3, 11.4]) m.box(x, 12.7, z, 2.18, .24, .47, iron, 'm');
+      m.el(-20 + s * .98, 13, 7, .48, .42, .65, bronze, 'm');
+    }
+    m.box(-20, 12, 16.58, 4.55, .4, 1.64, C.pale, 'j');
+    m.box(-20, 12.5, 18.5, 6, 1.19, .78, honey, 'o');
+    for (let i = 0; i < 5; i++) m.el(-20 + sin(i), 14 + i * 3.5, .48, 4.8, 2.45, .43, C.stone, 'x');
+    // The stair lands opposite the upstairs door, with a handrail on each side.
+    for (let i = 0; i < 12; i++) {
+      const y = 24 - i * 1.32, z = (i + 1) * terrace / 12;
+      m.box(-7, y, z / 2, 4.25, .77, z / 2, C.wood2, 'p');
+      m.box(-7, y, z, 4.45, .83, .31, C.pale, 'o');
+      if (i % 3 === 0 || i === 11) for (const x of [-11.2, -2.8]) m.post(x, y, z, 4.3, .52, .5, C.wood);
+    }
+    for (const x of [-11.2, -2.8]) beam(m, [x, 24, 6], [x, 9.5, 26.2], .59, honey);
+    m.box(-7, 6.7, 28, 3.65, 1.76, 6.25, C.dark);
+    for (const x of [-10.8, -3.2]) m.post(x, 8.6, terrace, 12.7, .83, .75, C.pale);
+    m.box(-7, 8.4, 34.6, 4.5, .87, .75, honey);
+    // Supply awning and torch beside the bowyers' stores.
+    m.box(19, 14.6, 14.5, 5.7, 8.3, 1.02, straw, 'a', -.49, PI / 2);
+    for (const x of [11.4, 26.6]) m.post(x, 19, 0, 11.8, .71, .59, C.wood2);
+    for (const x of [15, 20]) barrel(m, x, 15, 2.35, 6.4);
+    basket(m, 15, 22, 2.3, 3.4); rack(m, 28, 13, 2);
+    for (const x of [-28, 9]) {
+      m.post(x, 16, 0, 10, .56, .53, iron); m.post(x, 16, 9, 2.8, .83, 1.66, C.wood2);
+    }
+    for (const i of [-1, 0, 1]) {
+      const a = i * PI / 4;
+      m.frame(euler(-a), at(i + .5, 11.18, 43.5));
+      m.cyl(0, -.22, 0, 0, .42, 0, 4.44, 4.44, C.wood2, 'j');
+      wheel(m, [0, .75, 0], 3.93, 8); m.frame();
+    }
+    for (const x of [1, 8]) {
+      const y = x === 1 ? 8.3 : 5.6;
+      m.box(x, y, 32, 1.18, .74, 2.83, C.wood2); m.box(x, y + .7, 32, .65, .29, 2.4, C.dark);
+    }
+  }
+  function beacon(m) {
+    for (let i = 0; i < 8; i++) {
+      beam(m, at(i, 16.3, 84.3), at(i, 3, 101), .44, C.wood);
+      beam(m, at(i, 3.3, 102), at(i, 5.64, 112), .48, iron);
+    }
+    m.post(0, cy, 100, 3.6, 4.8, 3.9, C.wood2, 't');
+    for (const z of [103.5, 106.6, 110.2]) ring(m, [0, cy, z], X, Y, 3.66 + (z - 103.5) * .25, 12, .52, iron);
+    m.post(0, cy, 103, 3.8, 3.26, 4, '#742c1a', 'n');
+    for (const s of [-1, 1]) line(m, [[s * 3, cy, 101], [s * 6, cy, 102], [s * 7.5, cy, 105.4]], 1.1, .16, honey);
+  }
+  function flags(m, tier, f) {
+    for (const s of [-1, 1]) {
+      m.frame(euler(s < 0 ? PI : 0), [0, 0, 0]);
+      pennant(m, 20.8, cy * s, 86, 12.6, 4.7, f + s * .12);
+      for (const y of [-16, 9]) pennant(m, 28, y * s, y < 0 ? 48 : 43, 10.6, 4.5, f + y * .014 + s * .05);
+      m.frame();
+    }
+  }
+  // Each bow follows its archer's hands. Release, follow-through, reach for a
+  // new arrow, and draw again over the tower's actual attack cooldown.
+  function archers(m, tier, f) {
+    bell(m, f);
+    for (const [x, y, z] of bows) {
+      const s = Math.sign(x), release = bump(f, 0, .24), reach = bump(f, .1, .57);
+      const draw = f === 0 ? 1 : ease(clamp((f - .5) / .4, 0, 1));
+      m.frame(euler(0), [21 * s, 2.4, terrace]);
+      const pose = { ...STAND, lean: .61 - .73 * draw, twist: -.64 - .5 * draw, nod: .53 * reach,
+        sink: .84 * reach, rh: [3.4 - 4.2 * draw - 4 * reach - 3 * release, 1.1 + 2 * reach, 12 - 5 * reach],
+        lh: [5 + .46 * release, -.5, z - terrace - 2.5 * reach] };
+      const h = man(m, 0, 0, PI / 2 - s * .61, pose, { head: 'helm', sleeve: honey });
+      const bow = [];
+      for (let i = -3; i <= 3; i++) {
+        const u = i / 3;
+        const bend = (1.27 + draw * 1.6) * u * u;
+        bow.push([h.l[0] + s * (u * 2.4 - bend), h.l[1] - .7 * bend, h.l[2] + u * 5.95]);
+      }
+      line(m, bow, .52, .48, honey);
+      const nock = f === 0 || f >= .48 ? h.r : mix(bow[0], bow[6], .5);
+      for (const i of [0, 6]) beam(m, bow[i], nock, .18, '#f7ebbd');
+      if (draw > 0) beam(m, nock, [x - 21 * s, y - 2.4, h.l[2]], .29, '#f7ebbd');
+      m.frame();
+    }
+  }
+  function attackFrame(b) {
+    return b?.cd > 0 ? 1 + Math.floor((1 - b.cd / b.d.cd) * (this.n - 1)) : 0;
+  }
   const parts = [
-    { id: 'alarm', of: 'tower', n: 22, box: () => [-18, -54, 10, -30], build: alarm,
-      frame(b) { return b?.cd > 0 ? 1 + Math.floor((1 - b.cd / b.d.cd) * (this.n - 1)) : 0; } },
+    { id: 'alarm', of: 'tower', n: 22, box: () => [-18, -54, 10, -30], build: alarm, frame: attackFrame },
     { id: 'banner', of: 'tower', n: 30, fps: 15, box: () => [14, -13, 41, 12], build: banner },
     { id: 'sentry', of: 'tower', n: 88, fps: 14, box: () => [-12, 1, 23, 27], shadow: true, build: sentry },
   ];
+  const watchParts = [
+    { id: 'flags', of: 'tower', n: 28, fps: 14, box: () => [-43, -74, 43, -12], build: flags },
+    { id: 'archers', of: 'tower', n: 22, box: () => [-32, -55, 33, -6], build: archers, frame: attackFrame },
+    { id: 'guard', of: 'tower', n: 48, fps: 10, box: () => [-2, 4, 22, 27], shadow: true, build: (m, t, f) => sentry(m, t, f, true) },
+  ];
   BM.wick.tower = (m, tier = 1, live = false, stage = 4) => {
+    if (tier === 2) {
+      shaft(m, 4, true); gatehouse(m); gallery(m, true, true); thatch(m, true); beacon(m);
+      if (!live) for (const p of watchParts) p.build(m, tier, 0);
+      return;
+    }
     yard(m, stage); shaft(m, stage);
     if (stage >= 3) gallery(m, stage === 4);
     if (stage < 4) { site(m, stage); return; }
@@ -263,8 +404,9 @@ function createWickTower({ hang, rack }) {
     if (!live) for (const p of parts) p.build(m, tier, 0);
   };
   return {
-    parts: () => parts, muzzle, FIRES: [[18, 3 - 69 * R3.K, 9]], LANTERNS: [],
-    iconBox: [-58, -87, 60, 31], buildHeights: [41, 49, 67, 93], height: () => 95,
+    parts: tier => tier === 2 ? watchParts : parts, muzzle, bows, LANTERNS: [],
+    fires: tier => tier === 2 ? [[0, cy - 107 * R3.K, 16], [-28, 7.5, 6], [9, 7.5, 6]] : [[18, 3 - 69 * R3.K, 9]],
+    iconBox: [-61, -92, 63, 32], buildHeights: [41, 49, 67, 93], height: tier => tier === 2 ? 108 : 95,
     hoistFrom: 1, hoist: { id: 'towerHoist', n: 48, box: stage => [-34, 3 - lifts[stage] * R3.K, -18, 15], build: hoist },
   };
 }

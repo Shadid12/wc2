@@ -60,6 +60,10 @@ class Brain {
     }
     // Concord: put spare ore into one granary at a time. It pays back slowly, so buying early costs matches
     if (this.d.up && p.tier >= 2 && g.time > 420 && p.res[0] > 500 && !this.Bs.some(b => b.type === 'farm' && b.q.length)) { const b = this.Bs.find(b => b.type === 'farm' && b.done && tierUp(b, p.f)); if (b && this.ok(tierUp(b, p.f).cost)) g.enqueue(b, 't'); }
+    if (this.d.up && p.tier >= 2 && p.res[0] > 400 && !this.Bs.some(b => b.type === 'tower' && b.q.length)) {
+      const tower = this.Bs.find(b => b.type === 'tower' && b.done && tierUp(b, p.f));
+      if (tower && this.ok(tierUp(tower, p.f).cost)) g.enqueue(tower, 't');
+    }
     const h = this.hall; if (h.type !== 'hall' || h.q.some(q => q.k === 't')) return; const T = B.hall.tiers[h.tier];
     if (T && this.W.length >= 11 && p.have.smithy && this.A.length >= 4 && (h.tier === 1 || (p.have.siphon && g.time > 420))) { if (g.enqueue(h, 't')) T.cost.forEach((c, i) => this.reserve[i] = Math.max(this.reserve[i], c)); }
   }
