@@ -142,12 +142,19 @@ const View = (() => {
       if (p.f === 'wick') for (const t of [1, 2, 3]) for (const q of WickHall.parts(t)) for (let i = 0; i < q.n; i++) (t === 1 ? must : later).push(() => partSprite(q, t, p.color, i));
       if (p.f === 'wick') {
         later.push(() => bldSprite('tower', p.f, p.color, 2));
-        for (const w of ['farm', 'barracks', 'mill', 'smithy', 'stable', 'tower']) {
-          const parts = new Set([...WickTown[w].parts(1), ...WickTown[w].parts(2)]);
+        const hoists = new Set();
+        for (const w of ['farm', 'barracks', 'mill', 'smithy', 'stable', 'tower', 'aviary']) {
+          const T = WickTown[w], parts = new Set([...T.parts(1), ...T.parts(2)]);
           for (const q of parts) for (let i = 0; i < q.n; i++) later.push(() => partSprite(q, 1, p.color, i));
+          T.buildHeights.forEach((_, st) => {
+            later.push(() => bldSprite(w, p.f, p.color, 1, st));
+            if (T.hoist && !hoists.has(T.hoist) && st >= (T.hoistFrom ?? 2)) {
+              for (let i = 0; i < T.hoist.n; i++) later.push(() => partSprite(T.hoist, st, p.color, i));
+            }
+          });
+          if (T.hoist) hoists.add(T.hoist);
         }
       }
-      if (p.f === 'wick') for (const w of ['farm', 'mill', 'smithy', 'stable', 'tower']) { const T = WickTown[w]; T.buildHeights.forEach((_, st) => { later.push(() => bldSprite(w, p.f, p.color, 1, st)); if (T.hoist && st >= (T.hoistFrom ?? 2)) for (let i = 0; i < T.hoist.n; i++) later.push(() => partSprite(T.hoist, st, p.color, i)); }); }
       for (const s of [2, 3, 4]) must.push(() => bldSprite(F.grows ? 'sprout' : 'site', p.f, p.color, s));
       F.units.concat(p.f === 'gloam' ? ['thrall'] : []).forEach((id, i) => {
         const d = U[id], Fw = d.moves ? wfOf(id) : WF, walk = Array.from({ length: d.moves ? Fw.w : d.tools ? strides : 6 }, (_, n) => 'w' + b36(n));

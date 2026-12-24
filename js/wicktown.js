@@ -56,19 +56,96 @@ const WickTown = (() => {
   function target(m, x, y, z, dx = 0) { for (const s of [-1, 1]) m.limb(x + s * 1.2, y - 1, z + 5, x + s * 4.4, y + .6, 0, .7, .7, C.wood); m.limb(x, y - 1, z + 4, x, y - 5, 0, .7, .7, C.wood); [[5.8, C.straw, 'y'], [4.7, C.red], [3.5, '#f0e4c6'], [2.3, C.red], [1.1, C.gold]].forEach(([r, c, tx], i) => m.cyl(x + dx, y - .6, z, x + dx, y + .8 + i * .28, z + .15, r, r, c, tx)); }
   function rack(m, x, y, n) { m.box(x, y, 8, n * 1.3, .6, .6, C.wood); m.box(x, y + 1.6, 2.4, n * 1.3, .6, .6, C.wood); for (const s of [-1, 1]) m.post(x + s * n * 1.3, y, 0, 9, .8, .8, C.wood2); for (let i = 0; i < n; i++) { const q = x + (i - (n - 1) / 2) * 2.4; m.cyl(q, y + 2.2, 0, q + .4, y - .4, 14, .45, .45, C.pale); m.cyl(q + .4, y - .4, 14, q + .5, y - .8, 17, 1, .1, STEEL, 'm'); } }
   const TWX = 34, TWY = -25;
-  function tower(m) {
-    const x = TWX, y = TWY; m.box(x, y, 2.6, 11.6, 11.6, 2.6, C.stone, 'x'); for (let i = 0; i < 3; i++) m.box(x, y, 10 + i * 10, 10.2 - i * .6, 10.2 - i * .6, 5.2, C.wick, 'w');
+  function tower(m, stage) {
+    const x = TWX, y = TWY; m.box(x, y, 2.6, 11.6, 11.6, 2.6, C.stone, 'x');
+    if (stage < 2) {
+      if (stage === 1) for (const s of [-1, 1]) {
+        for (const q of [-1, 1]) m.post(x + s * 10, y + q * 10, 5, 21, 1.3, 1.1, C.wood);
+        m.box(x, y + s * 10, 22, 11, 1, 1, C.pale);
+        m.box(x + s * 10, y, 22, 1, 11, 1, C.pale);
+        m.cyl(x - s * 10, y + 10, 5, x + s * 10, y + 10, 22, .8, .8, C.wood);
+      }
+      return;
+    }
+    for (let i = 0; i < 3; i++) m.box(x, y, 10 + i * 10, 10.2 - i * .6, 10.2 - i * .6, 5.2, C.wick, 'w');
     for (const s of [-1, 1]) { for (const q of [-1, 1]) m.limb(x + s * 10.8, y + q * 10.8, 2, x + s * 9, y + q * 9, 37, 1.35, 1.2, C.wood); m.limb(x - s * 9.8, y + 10.6, 15, x + s * 9, y + 9.6, 33, .8, .8, C.wood); }
     for (const z of [15, 35]) m.box(x, y + 10.4 - z * .02, z, 10.4, .8, 1, C.wood, 'l'); m.box(x, y + 10.9, 7.6, 3.6, .7, 5.4, C.wood2, 'p'); m.box(x, y + 11, 13.4, 4.8, 1, 1, C.wood); m.el(x + 2, y + 11.8, 7.4, .6, .5, .6, C.gold, 'm');
-    m.box(x, y, 37.6, 12.6, 12.6, 1.2, C.wood, 'l'); for (const s of [-1, 1]) { m.box(x, y + s * 11.8, 41, 12.2, .7, 2.9, C.wood, 'p'); m.box(x + s * 11.8, y, 41, .7, 12.2, 2.9, C.wood, 'p'); m.box(x, y + s * 11.8, 44.2, 12.8, 1, .6, C.pale); m.box(x + s * 11.8, y, 44.2, 1, 12.8, .6, C.pale); for (const q of [-1, 1]) { m.post(x + s * 11, y + q * 11, 38, 28, 1.2, 1.1, C.wood); m.limb(x + s * 11, y + q * 11, 59, x + s * 6, y + q * 11, 65, .7, .7, C.wood); } }
+    if (stage === 2) {
+      // Only the back half of the bell deck has been planked.
+      m.box(x, y, 35.3, 9, 9, .2, C.dark);
+      for (const dx of [-10, -5, 0, 5, 10]) m.box(x + dx, y, 36.4, .95, 12.6, 1, C.wood);
+      for (let i = 0; i < 4; i++) m.box(x, y - 11 + i * 3, 38, 12.6, 1.4, .6, i % 2 ? C.wood : C.pale, 'o');
+      return;
+    }
+    m.box(x, y, 37.6, 12.6, 12.6, 1.2, C.wood, 'l');
+    for (const s of [-1, 1]) { m.box(x, y + s * 11.8, 41, 12.2, .7, 2.9, C.wood, 'p'); m.box(x + s * 11.8, y, 41, .7, 12.2, 2.9, C.wood, 'p'); m.box(x, y + s * 11.8, 44.2, 12.8, 1, .6, C.pale); m.box(x + s * 11.8, y, 44.2, 1, 12.8, .6, C.pale); for (const q of [-1, 1]) { m.post(x + s * 11, y + q * 11, 38, 28, 1.2, 1.1, C.wood); m.limb(x + s * 11, y + q * 11, 59, x + s * 6, y + q * 11, 65, .7, .7, C.wood); } }
+    if (stage === 3) {
+      // The belfry's bare crown waits for thatch and the pennant.
+      ring(m, [x, y, 65], X, Y, 15, 8, 1, C.wood);
+      for (let i = 0; i < 8; i++) m.cyl(...on([x, y, 65], X, Y, 15, i * PI / 4), x, y, 81, .95, .7, C.pale);
+      return;
+    }
     m.box(x, y + 9, 63.4, 11.4, .9, .9, C.wood); m.post(x, y, 64, 9, 15, 8.8, C.thatch, 'a'); m.post(x, y, 72, 9.6, 9.8, 1, C.thatch, 'a'); for (const [n, r, z] of [[32, 14.6, 64.4], [21, 9.4, 72.4]]) for (let i = 0; i < n; i++) { const a = i / n * TAU, q = rnd(i + n); m.cyl(x + r * cos(a), y + r * sin(a), z + .6, x + (r + 1.6 + q) * cos(a), y + (r + 1.6 + q) * sin(a), z - 2 - q, 1.4, .3, i % 3 ? C.thatch : C.thatch2, 'a'); }
     m.post(x, y, 80, 2.4, 2, 1.7, C.rope, 'y'); m.post(x, y, 81, 17, .7, .5, C.wood2); m.el(x, y, 98.4, 1, 1, 1.5, C.gold, 'm');
   }
-  function barracks(m, t, live) {
+  const fences = [[[-48, -10], [-50.6, 8], [-50.6, 26], [-46, 40], [-41.6, 45]], [[-24.4, 48], [-10, 51], [8, 51], [22, 49], [30, 46]], [[46, 41], [51, 30], [52, 15]]];
+  function barracksSite(m, stage) {
+    // Survey the drill yard, then weave the fence around it.
+    for (const run of fences) {
+      if (stage === 3) { wattle(m, run); continue; }
+      const h = stage === 2 ? 10 : 5;
+      run.forEach(([x, y], i) => {
+        m.post(x, y, 0, h, 1, .9, C.wood);
+        m.post(x, y, h - 1.5, 1.5, 1, 1, 'T');
+        if (i) m.cyl(...run[i - 1], h - 2, x, y, h - 2, .32, .32, C.rope);
+      });
+    }
+    // Stock dwindles as wall frames and roof go up.
+    for (let i = 0; i < 4 - stage; i++) {
+      for (let j = 0; j < 4; j++) m.box(-6 + rnd(i + j), 29 + j * 3, 1.2 + i * 2.3, 13 - j, 1.4, 1.1, (i + j) % 2 ? C.pale : C.wood, 'o');
+      const y = 32 - i * 5;
+      m.cyl(26, y, 2.6, 41, y, 2.6, 2.7, 2.2, C.straw, 'y');
+      for (const x of [29, 37]) m.cyl(x, y, 2.6, x + 1, y, 2.6, 2.75, 2.7, C.wood2);
+    }
+    if (stage >= 2) { scaffold(m, stage); return; }
+    // Low masonry and the first upright timbers of the hall and porch.
+    const h = stage === 0 ? 3 : 10;
+    m.box(-14, -28, h / 2, 31, 14.5, h / 2, C.stone, 'x');
+    m.box(-26, -9, h / 2, 13.4, 11.4, h / 2, C.stone, 'x');
+    for (const y of [-41, -14]) {
+      m.box(-14, y, h + 1, 31, 1.1, 1, C.wood, 'o');
+      if (stage === 1) for (const x of [-44, -29, -14, 1, 16]) {
+        m.post(x, y, h, 10, 1.1, 1, C.wood);
+        m.cyl(x, y, 19, x + (x < 0 ? 7 : -7), y, 11, .75, .75, C.pale);
+      }
+    }
+    if (stage === 1) {
+      for (const x of [-44, -29, -14, 1, 16]) m.box(x, -27.5, 20, 1, 14.5, 1, C.pale);
+      for (const x of [-38, -14]) m.post(x, 2, h, 10, 1.1, 1, C.wood);
+    }
+  }
+  function barracks(m, t, live, stage = 4) {
     // Beaten earth, paving at the doors
     m.el(-2, 21, -.5, 49, 29, 1.2, '#b0966a', 'n'); m.el(20, 28, -.3, 13, 11, 1.2, '#a49a83', 'x'); m.box(-26, 7, .3, 8, 5, .5, '#a49a83', 'x'); m.box(-33, 47, .2, 7, 6, .3, '#a49a83', 'x');
+    if (stage < 4) {
+      barracksSite(m, stage);
+      tower(m, stage);
+      if (stage < 2) return;
+    }
     // Long hall across the back
     m.box(-14, -28, 5, 31, 14.5, 5, C.stone, 'x'); m.box(-14, -28, 14, 31, 14, 4.4, PLASTER, 'n'); m.box(-14, -13.6, 10.2, 31.4, .8, .8, C.wood); for (let i = 0; i < 9; i++) m.box(-44 + i * 7.5, -13.6, 14, .8, .8, 4.4, C.wood); for (const x of [4.7, 12.2]) { m.box(x, -13.7, 14.4, 2.2, .7, 2.2, C.glow, 'g'); m.box(x, -13.1, 14.4, .4, .5, 2.4, C.wood2); }
+    if (stage === 2) {
+      // The trusses outline both ridges before the thatchers arrive.
+      m.box(-15, -28, 40.5, 32, 1, 1, C.wood, 'o');
+      m.box(-26, -9, 9.5, 13.4, 11.4, 9.5, C.stone, 'x');
+      m.box(-26, 2.6, 7.5, 4.4, .7, 7.5, C.dark);
+      m.box(-26, -11, 43.5, 1, 17, 1, C.wood);
+      for (const s of [-1, 1]) {
+        for (const x of [-45, -35, -25, -15, -5, 5, 15]) m.cyl(x, -28, 40.5, x, -28 + s * 18, 17.5, 1, 1, C.pale);
+        for (const y of [-18, -6, 5]) m.cyl(-26, y, 43.5, -26 + s * 16, y, 17.5, 1, 1, C.pale);
+      }
+      return;
+    }
     thatch(m, -15, -28, 32, 18.5, 17.5, 23, false); for (const s of [-1, 1]) horn(m, [17, -28, 41], [0, s], .5);
     // Smoke vent astride the ridge
     m.box(1, -28, 42, 7, 5, 4, C.dark); for (const z of [40, 42, 44]) m.box(1, -22.6, z, 7, .5, .5, C.pale); for (const s of [-1, 1]) m.box(1 + s * 7, -23, 42, .8, .8, 4, C.wood); thatch(m, 1, -28, 9.5, 7.5, 45, 7, false, 4.5);
@@ -78,7 +155,9 @@ const WickTown = (() => {
     m.box(-26, 2.5, 19, 13.6, 1, 1, C.wood, 'l'); m.box(-26, 2.6, 6, 4.4, .7, 6, C.wood2, 'p'); m.cyl(-26, 1.8, 11.4, -26, 3.2, 11.4, 4.4, 4.4, C.wood2, 'p'); m.box(-26, 3.4, 6.6, .4, .4, 6.4, C.dark); for (const z of [4, 9]) m.box(-26, 3.3, z, 4, .3, .4, C.dark); for (const s of [-1, 1]) for (let i = 0; i < 4; i++) m.box(-26 + s * 5.4, 3, 1.6 + i * 3.1, 1.3, 1.1, 1.35, i & 1 ? C.stone : C.stone2, 'n'); for (let i = 0; i < 7; i++) { const a = PI * (i + .5) / 7; m.el(-26 + 5.4 * cos(a), 3, 12 + 5 * sin(a), 1.5, 1.2, 1.4, i & 1 ? C.stone : C.stone2, 'n'); }
     wheel(m, [-26, 3.4, 27], 6.4, 10); thatch(m, -26, -10, 15.4, 17, 17.5, 26, true, 5.5); gableTrim(m, -26, 5.6, 17, 17.5, 26, 0); ram(m, -26, 5.6, 45.5);
     // Link and tower
-    m.box(20, -27, 7, 6, 9, 7, PLASTER, 'n'); m.box(20, -17.6, 6, 3.4, .7, 6, C.dark); thatch(m, 20, -28, 6.6, 12, 14, 12, false, 5); tower(m);
+    m.box(20, -27, 7, 6, 9, 7, PLASTER, 'n'); m.box(20, -17.6, 6, 3.4, .7, 6, C.dark); thatch(m, 20, -28, 6.6, 12, 14, 12, false, 5);
+    if (stage === 3) return;
+    tower(m, stage);
     // Open smithy against the tower
     m.box(39, -9, 7, 10.4, .8, 7, C.wood2, 'p'); for (const [x, y] of [[29.6, 6], [48.6, 6], [48.6, -8]]) m.post(x, y, 0, 14.6, 1.1, 1, C.wood); m.box(39, 6, 14, 10.4, .9, .9, C.wood); m.box(44.4, 1, 4, 4, 4.4, 4, C.stone, 'x'); m.box(44.4, 5.4, 5, 2.4, .5, 1.9, C.glow, 'g'); m.box(44.4, 5.8, 7.4, 3.4, .8, .7, C.stone2); m.box(44.4, 6.4, 2.8, 3.4, 1.4, .5, C.stone2);
     thatch(m, 39, -1, 11.4, 9.5, 14.4, 9, false, 5); m.box(46, -5, 24, 2.4, 2.4, 4.4, C.stone, 'x'); m.box(46, -5, 28.4, 2.9, 2.9, .7, C.stone2); m.box(46, -5, 29, 1.6, 1.6, .3, C.dark);
@@ -88,7 +167,7 @@ const WickTown = (() => {
     pit(m, 21, 29); for (const [a, r] of [[.5, 9.4], [2.1, 8.8], [3.7, 9.4], [5.3, 9]]) { const x = 21 + r * cos(a), y = 29 + r * .85 * sin(a), u = -sin(a) * 4, v = cos(a) * 3.6; m.cyl(x - u, y - v, 1.6, x + u, y + v, 1.6, 1.4, 1.4, C.pale, 'n'); }
     reeds(m, 43, 26, -.2, 4, 11); for (const [x, y, z] of [[41, 35, 1.4], [44.4, 34, 1.4], [42.6, 34.4, 4]]) m.cyl(x, y - 3, z, x, y + 3, z, 1.6, 1.6, C.pale, 'n');
     // Wattle round the yard, a thatched gate at the near left and a wide way out at the near right
-    wattle(m, [[-48, -10], [-50.6, 8], [-50.6, 26], [-46, 40], [-41.6, 45]]); wattle(m, [[-24.4, 48], [-10, 51], [8, 51], [22, 49], [30, 46]]); wattle(m, [[46, 41], [51, 30], [52, 15]]);
+    for (const run of fences) wattle(m, run);
     for (const s of [-1, 1]) { m.post(-33 + s * 7.4, 46.5, 0, 13, 1.5, 1.4, C.wood, 'j'); m.box(-33 + s * 3.4, 46.6, 5, 3.2, .7, 5, C.wood, 'p'); m.limb(-33 + s * .8, 47.6, 1, -33 + s * 6.2, 47.6, 9, .55, .55, C.pale); } m.box(-33, 46.6, 12.6, 9, 1.2, 1, C.wood); thatch(m, -33, 46.5, 10, 6.4, 13, 7, false, 4.5);
     bush(m, -52, 52, 4.4); bush(m, 37, 53, 3.8); bush(m, -53, -4, 3.6);
     if (!live) for (const p of PARTS.barracks) p.build(m, t, 0);
@@ -136,13 +215,33 @@ const WickTown = (() => {
   function bell(m, t, f) { const p = [TWX, TWY + 9.4, 56.5], a = .55 * sin(TAU * f), d = [sin(a), .05, -cos(a)], q = k => along(p, d, k); m.cyl(...q(0), ...q(3), .6, .6, C.wood2); m.cyl(...q(2.6), ...q(7.4), 1.5, 2.7, '#c99a3c', 'm'); m.cyl(...q(7.4), ...q(8.8), 2.7, 3.7, '#e8bd58', 'm'); const c = .9 * sin(TAU * f) - .35 * sin(TAU * 2 * f); m.el(p[0] + sin(c) * 9.6, p[1], p[2] - cos(c) * 9.6, .95, .95, .95, C.dark); }
   function banners(m, t, f) { hang(m, TWX, TWY + 12.4, 34.6, 3.8, 17, f, 0); hang(m, TWX - 16, TWY + 9, 46, 3, 15, f, 1.4); hang(m, TWX + 17, TWY + 9, 46, 3, 15, f, 2.6); for (const s of [-1, 1]) m.cyl(TWX + s * 12, TWY + 9, 46, TWX + s * 14, TWY + 9, 46, .6, .6, C.wood2); }
 
+  // Shared by the Barracks and Granary. The hoist follows construction progress
+  // so it stops when the builders leave.
+  function scaffold(m, stage) {
+    const z = stage === 2 ? 18 : 31;
+    for (const x of [-28, -17, -5, 8]) {
+      for (const y of [10, 16]) {
+        m.post(x, y, 0, z + 5, .83, .67, C.wood);
+        for (const h of [z - 1.6, z + 2.6]) m.post(x, y, h, 1.5, 1.08, 1.08, C.rope, 't');
+      }
+      m.box(x, 13, z - 1, .75, 4.7, .72, C.wood2);
+      if (x < 8) m.cyl(x, 16, 2, x + 11, 16, z - 1, .64, .64, C.pale);
+    }
+    for (const y of [10.6, 13, 15.4]) m.box(-10, y, z, 19.5, 1.12, .52, y === 13 ? C.wood : C.pale, 'o');
+    m.cyl(-28, 16, z + 3.3, 8, 16, z + 3.3, .48, .48, C.wood);
+    for (const x of [-26, -21]) m.cyl(x, 23, .1, x, 14.4, z + 2, .65, .65, C.pale);
+    for (let i = 2; i < z + 2; i += 3) { const y = 23 - 8.6 * i / (z + 2); m.cyl(-26, y, i, -21, y, i, .45, .45, C.wood); }
+    m.post(8, 16, z, 13, 1, .9, C.wood); m.box(12, 16, z + 11.3, 6, .97, .82, C.wood, 'o');
+    m.cyl(8, 16, z + 5, 14, 16, z + 11, .64, .64, C.pale);
+    m.cyl(16, 15, z + 10, 16, 17, z + 10, 1.5, 1.5, C.wood2); m.el(16, 17, z + 10, .52, .4, .52, C.gold, 'm');
+    m.post(8, 16, z + 10.5, 2, 1.26, 1.26, C.rope, 't');
+    m.box(8, 17, z + 7.7, 1.7, .3, 2.4, 'T');
+  }
+
   // ---------- Granary
   const DX = -9, DY = -8; // middle of the drum
-  // Four construction models. The last two use a working scaffold and a rope hoist;
-  // the load travels with construction progress so it stops when the builders leave.
   function farmSite(m, stage) {
-    const high = stage >= 2;
-    if (!high) {
+    if (stage < 2) {
       // Survey stakes and a cord marking the packing shed.
       for (const x of [10.6, 31]) for (const y of [-14, 2]) {
         m.post(x, y, 0, 5.5, .7, .6, C.pale); m.post(x, y, 4.2, 1, .78, .74, 'T');
@@ -153,27 +252,7 @@ const WickTown = (() => {
         const a = i * 2.4, r = 2.1 * Math.sqrt(i);
         m.el(20 + r * cos(a), -6 + r * sin(a), 1.4, 2.5, 1.9, 1.6, C.stone, 'n');
       }
-    } else {
-      // Raised working platform, diagonal braces, lashed rails and an overhanging jib.
-      const z = stage === 2 ? 18 : 31;
-      for (const x of [-28, -17, -5, 8]) {
-        for (const y of [10, 16]) {
-          m.post(x, y, 0, z + 5, .83, .67, C.wood);
-          for (const h of [z - 1.6, z + 2.6]) m.post(x, y, h, 1.5, 1.08, 1.08, C.rope, 't');
-        }
-        m.box(x, 13, z - 1, .75, 4.7, .72, C.wood2);
-        if (x < 8) m.cyl(x, 16, 2, x + 11, 16, z - 1, .64, .64, C.pale);
-      }
-      for (const y of [10.6, 13, 15.4]) m.box(-10, y, z, 19.5, 1.12, .52, y === 13 ? C.wood : C.pale, 'o');
-      m.cyl(-28, 16, z + 3.3, 8, 16, z + 3.3, .48, .48, C.wood);
-      for (const x of [-26, -21]) m.cyl(x, 23, .1, x, 14.4, z + 2, .65, .65, C.pale);
-      for (let i = 2; i < z + 2; i += 3) { const y = 23 - 8.6 * i / (z + 2); m.cyl(-26, y, i, -21, y, i, .45, .45, C.wood); }
-      m.post(8, 16, z, 13, 1, .9, C.wood); m.box(12, 16, z + 11.3, 6, .97, .82, C.wood, 'o');
-      m.cyl(8, 16, z + 5, 14, 16, z + 11, .64, .64, C.pale);
-      m.cyl(16, 15, z + 10, 16, 17, z + 10, 1.5, 1.5, C.wood2); m.el(16, 17, z + 10, .52, .4, .52, C.gold, 'm');
-      m.post(8, 16, z + 10.5, 2, 1.26, 1.26, C.rope, 't');
-      m.box(8, 17, z + 7.7, 1.7, .3, 2.4, 'T');
-    }
+    } else scaffold(m, stage);
     // Timber and bundled thatch are used up as the roof goes on.
     for (let i = 0; i < 4 - stage; i++) for (let j = 0; j < 3; j++) {
       m.box(-5 + rnd(i + j), 21 + j * 2.6, 1 + i * 1.9, 10 - j, 1.22, .91, (i + j) % 2 ? C.pale : C.wood, 'o');
@@ -325,6 +404,7 @@ const WickTown = (() => {
     ],
   };
   const farmParts = t => PARTS.farm.filter(p => t >= (p.from || 1));
+  const siteHoist = { id: 'siteHoist', n: 32, box: () => [10, -17, 23, 20], build: hoist };
   for (const w in PARTS) for (const p of PARTS[w]) { const b = p.box; p.of = w; p.box = () => b; }
   // live: leave the moving parts out, because the caller draws them itself
   BM.wick.barracks = barracks; BM.wick.farm = farm;
@@ -334,11 +414,15 @@ const WickTown = (() => {
     smithy: createWickFoundry({ STAND, man, hang, smith }),
     tower: createWickTower({ hang, rack, pennant, man, STAND }),
     stable: createWickStable({ STAND, man, hang, pennant, smith, wattle }),
-    barracks: { parts: () => PARTS.barracks, FIRES: [[21, 29, 11], [44.4, 6.6, 5]], LANTERNS: [[-34, 5, 9.6], [-18, 5, 9.6]], SMOKE: [[1, -26, 52], [46, -5, 30]] },
+    aviary: createWickLoft({ STAND, man }),
+    barracks: {
+      parts: () => PARTS.barracks, FIRES: [[21, 29, 11], [44.4, 6.6, 5]], LANTERNS: [[-34, 5, 9.6], [-18, 5, 9.6]], SMOKE: [[1, -26, 52], [46, -5, 30]],
+      buildHeights: [57, 68, 80, 99], height: () => 111, hoist: siteHoist,
+    },
     farm: {
       parts: farmParts, FIRES: [], LANTERNS: [],
       buildHeights: [46, 56, 61, 69], height: tier => tier > 1 ? 79 : 69,
-      hoist: { id: 'farmHoist', n: 32, box: () => [10, -17, 23, 20], build: hoist },
+      hoist: siteHoist,
     },
   };
 })();
