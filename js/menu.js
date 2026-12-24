@@ -606,7 +606,7 @@ const MenuArt = (() => {
     const S = {};
     jobs = [
       () => { S.pharos = sculpt(m => BM.wick.hall(m, 3), { yaw: -.22, box: [-72, -126, 72, 26], scale: 1.5, team: CONCORD_TEAM }); },
-      () => { S.tower = sculpt(m => BM.wick.tower(m), { yaw: -.15, box: [-28, -82, 28, 12], scale: 1.38, team: CONCORD_TEAM }); },
+      () => { S.tower = sculpt(m => BM.wick.tower(m), { yaw: -.15, box: [-38, -110, 44, 15], scale: 1.38, team: CONCORD_TEAM }); },
       () => { S.worldroot = sculpt(m => BM.gloam.hall(m, 3), { yaw: .24, box: [-74, -142, 74, 26], scale: 1.55, team: GLOAM_TEAM }); },
       () => { S.shrine = sculpt(m => BM.gloam.sanctum(m), { yaw: .18, box: [-52, -80, 52, 20], scale: 1.24, team: GLOAM_TEAM }); },
       () => {

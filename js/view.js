@@ -78,8 +78,13 @@ const View = (() => {
     const c = R3.render(m, { box: b, scale: SS, team: TEAM_COLORS[color], shadow: !!p.shadow, crop: true }); s = { c: c.c, x: b[0] + c.px / SS, y: b[1] + c.py / SS, w: c.w / SS, h: c.h / SS }; sprites.set(k, s); return s;
   }
   // Fires and lamps are out while a building is only remembered through the fog
-  function townLife(c, type, x, y, tier, color, time, lit, busy = false, seed = 0) {
-    const W = WickTown[type]; for (const p of W.parts(tier)) { const s = partSprite(p, tier, color, lit && (busy || !p.busy) ? Math.floor(time * p.fps) % p.n : 0); c.drawImage(s.c, x + s.x, y + s.y, s.w, s.h); }
+  function townLife(c, type, x, y, tier, color, time, lit, busy = false, seed = 0, building) {
+    const W = WickTown[type];
+    for (const p of W.parts(tier)) {
+      const frame = !lit || (p.busy && !busy) ? 0 : p.frame ? p.frame(building) : Math.floor(time * p.fps) % p.n;
+      const s = partSprite(p, tier, color, frame);
+      c.drawImage(s.c, x + s.x, y + s.y, s.w, s.h);
+    }
     if (!lit) return;
     if (W.effects) W.effects(c, x, y, time);
     W.FIRES.forEach(([fx, fy, h = 10, boost = 0], i) => Fire.hearth(c, x + fx, y + fy - .5, h + (busy ? boost : 0), i * 7 + 3 + seed));
@@ -119,7 +124,8 @@ const View = (() => {
     const must = Fire.prep(), later = []; const seen = new Set();
     for (const p of g.players) { const key = p.f + p.color; if (seen.has(key)) continue; seen.add(key); const F = FACTIONS[p.f]; for (const b of Object.keys(BM[p.f])) must.push(() => bldSprite(b, p.f, p.color)); if (p.f === 'wick') later.push(() => bldSprite('farm', p.f, p.color, 2)); later.push(() => bldSprite('hall', p.f, p.color, 2), () => bldSprite('hall', p.f, p.color, 3));
       if (p.f === 'wick') for (const t of [1, 2, 3]) for (const q of WickHall.parts(t)) for (let i = 0; i < q.n; i++) (t === 1 ? must : later).push(() => partSprite(q, t, p.color, i));
-      if (p.f === 'wick') for (const w of ['farm', 'barracks', 'mill', 'smithy']) for (const q of WickTown[w].parts(2)) for (let i = 0; i < q.n; i++) later.push(() => partSprite(q, 1, p.color, i));
+      if (p.f === 'wick') for (const w of ['farm', 'barracks', 'mill', 'smithy', 'stable', 'tower']) for (const q of WickTown[w].parts(2)) for (let i = 0; i < q.n; i++) later.push(() => partSprite(q, 1, p.color, i));
+      if (p.f === 'wick') for (const w of ['farm', 'mill', 'smithy', 'stable', 'tower']) { const T = WickTown[w]; T.buildHeights.forEach((_, st) => { later.push(() => bldSprite(w, p.f, p.color, 1, st)); if (T.hoist && st >= (T.hoistFrom ?? 2)) for (let i = 0; i < T.hoist.n; i++) later.push(() => partSprite(T.hoist, st, p.color, i)); }); }
       for (const s of [2, 3, 4]) must.push(() => bldSprite(F.grows ? 'sprout' : 'site', p.f, p.color, s));
       F.units.concat(p.f === 'gloam' ? ['thrall'] : []).forEach((id, i) => {
         const d = U[id], Fw = d.moves ? wfOf(id) : WF, walk = Array.from({ length: d.moves ? Fw.w : d.tools ? strides : 6 }, (_, n) => 'w' + b36(n));
@@ -335,7 +341,9 @@ const View = (() => {
   }
   function muzzleOf(s) {
     if (s.kind === 'shell') return shellOffset(s.dir);
-    const u = G.get(s.src), R = u && rigOf(u.type); if (!u || (R !== Crossbowman && R !== BasketMage)) return null;
+    const u = G.get(s.src);
+    if (u?.type === 'tower' && living(u)) return WickTown.tower.muzzle;
+    const R = u && rigOf(u.type); if (!u || (R !== Crossbowman && R !== BasketMage)) return null;
     const p = R.muzzle(u.spelled ? 0 : moveOf(u)), g = grow(u.d), a = u.dir * Math.PI / 4, ca = Math.cos(a), sa = Math.sin(a);
     return [(p[0] * ca - p[1] * sa) * g, (p[0] * sa + p[1] * ca) * g, p[2] * g];
   }
@@ -390,16 +398,21 @@ const View = (() => {
     for (const b of G.blds) { if (b.covered || !seesB(b, me) || b.x + b.size * 16 + 40 < x0 || b.x - b.size * 16 - 20 > x1 || b.y + b.size * 16 < y0 - 10 || b.y - b.size * 16 - 70 > y1) continue; const sel = S.sel.has(b.id); if (sel || S.hover === b.id) { const h = b.size * 16 + 2; c.strokeStyle = b.owner === me ? '#d9ffb0' : b.owner < 0 ? '#fff0c0' : '#ffb3a0'; c.lineWidth = 1.8; const q = 9; c.beginPath(); for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { c.moveTo(b.x + sx * h, b.y + sy * (h - q)); c.lineTo(b.x + sx * h, b.y + sy * h); c.lineTo(b.x + sx * (h - q), b.y + sy * h); } c.stroke(); }
       const p = b.owner >= 0 ? G.players[b.owner] : null, key = b.y + b.size * 16 - 14;
       const town = p?.f === 'wick' && WickTown[b.type];
-      const stage = town?.buildHeights && !b.done ? Math.min(3, Math.floor(b.prog * 4)) : undefined;
+      const stages = town?.buildHeights?.length, stage = stages && !b.done ? Math.min(stages - 1, Math.floor(b.prog * stages)) : undefined;
       if (stage !== undefined) {
         put(bldSprite(b.type, p.f, p.color, b.tier, stage), b.x, b.y, key);
-        if (stage >= 2 && town.hoist) {
-          const load = town.hoist, frame = Math.min(load.n - 1, Math.floor((b.prog * 4 - stage) * load.n));
+        if (town.hoist && stage >= (town.hoistFrom ?? 2)) {
+          const load = town.hoist, frame = Math.min(load.n - 1, Math.floor((b.prog * stages - stage) * load.n));
           put(partSprite(load, stage, p.color, frame), b.x, b.y, key + .01);
         }
       } else {
         if (!b.done) put(bldSprite(p && FACTIONS[p.f].grows ? 'sprout' : 'site', p.f, p.color, b.size), b.x, b.y, key - .1);
-        if (b.done || b.prog > .22) { const s = bldSprite(b.type, p ? p.f : '', p ? p.color : 0, b.tier); L.push({ s, x: b.x, y: b.y, k: key, clip: b.done ? 1 : (b.prog - .22) / .78, grow: b.grow && !b.done, fire: b.done && b.owner >= 0 && (b.hp < b.mhp * BURN || Fire.has(b.id)) && (b.vis || b.owner === me) ? b : null, life: b.done && living(b) ? { type: b.type, tier: b.tier, color: p.color, t: time + b.id * 1.7, lit: b.vis || b.owner === me, busy: b.owner === me && b.q && b.q.length > 0, seed: b.id % 50 } : null }); }
+        if (b.done || b.prog > .22) {
+          const s = bldSprite(b.type, p ? p.f : '', p ? p.color : 0, b.tier), lit = b.vis || b.owner === me;
+          L.push({ s, x: b.x, y: b.y, k: key, clip: b.done ? 1 : (b.prog - .22) / .78, grow: b.grow && !b.done,
+            fire: b.done && b.owner >= 0 && (b.hp < b.mhp * BURN || Fire.has(b.id)) && lit ? b : null,
+            life: b.done && living(b) ? [b.type, b.x, b.y, b.tier, p.color, time + b.id * 1.7, lit, b.owner === me && b.q.length > 0, b.id % 50, b] : null });
+        }
       }
       if (b.owner >= 0 && (sel || S.hover === b.id || b.hp < b.mhp * .98 || !b.done) && (b.vis || b.owner === me)) {
         const height = town?.buildHeights ? town.buildHeights[stage] ?? town.height(b.tier) : b.size * 16 + 14;
@@ -431,7 +444,7 @@ const View = (() => {
       if (u.mendT > G.time && u.hp < u.mhp && Math.random() < .035) puff(x, y, 6, 1, ['#d6f07a', '#a9d24e', '#f3ffc8'], 12, 1, 1.3, 20, -4);
       if (sel || S.hover === u.id || u.hp < u.mhp * .98) bars.push([u, x, y - Z - (u.type === 'thumper' ? 57 : u.type === 'giant' ? 68 : u.type === 'weaver' ? 38 : d.cls === 'heavy' || d.cls === 'cav' ? 46 : d.air ? 26 : d.cls === 'siege' ? 36 : 32), rr]); }
     putBlocks(L, (x, y) => x > x0 - 50 && x < x1 + 50 && y > y0 - 50 && y < y1 + 60 && (S.reveal || vis[Math.min(n * n - 1, (y / TILE | 0) * n + (x / TILE | 0))])); busy = made > 0; L.sort((a, b) => a.k - b.k);
-    const blit = o => { if (o.arc && o.arc.dir > 4) trail(c, o.arc, o.x, o.y); if (o.ruin) return Fire.ruin(c, o.ruin); const s = o.s; if (o.al !== undefined) { c.globalAlpha = Math.max(0, o.al); c.drawImage(s.c, o.x + s.x, o.y + s.y, s.w, s.h); c.globalAlpha = 1; return; } if (o.clip !== undefined && o.clip < 1) { if (o.grow) { const q = .3 + .7 * o.clip; c.drawImage(s.c, o.x + s.x * q, o.y + s.y * q + 10 * (1 - q), s.w * q, s.h * q); } else { const q = Math.max(.02, o.clip), h = s.c.height, top = Math.round(h * (1 - q)); c.drawImage(s.c, 0, top, s.c.width, h - top, o.x + s.x, o.y + s.y + top / SS, s.w, (h - top) / SS); } } else c.drawImage(s.c, o.x + s.x, o.y + s.y, s.w, s.h); if (o.arc && o.arc.dir <= 4) trail(c, o.arc, o.x, o.y); if (o.giant) giantLife(c, o.giant[0], o.x, o.y, o.giant[1]); if (o.life) townLife(c, o.life.type, o.x, o.y, o.life.tier, o.life.color, o.life.t, o.life.lit, o.life.busy, o.life.seed); if (o.fire) Fire.building(c, s, o.x, o.y, o.fire.size, o.fire.id, 1 - o.fire.hp / (o.fire.mhp * BURN)); if (o.sh) { c.strokeStyle = 'rgba(160,232,255,.8)'; c.fillStyle = 'rgba(150,225,255,.16)'; c.lineWidth = 1.4; c.beginPath(); c.ellipse(o.x, o.y - 11, o.sh + 5, o.sh + 9, 0, 0, 7); c.fill(); c.stroke(); } }; for (const o of L) blit(o); for (const o of flyers.sort((a, b) => a.k - b.k)) blit(o); for (const w of weavers) drawWeave(c, ...w, time);
+    const blit = o => { if (o.arc && o.arc.dir > 4) trail(c, o.arc, o.x, o.y); if (o.ruin) return Fire.ruin(c, o.ruin); const s = o.s; if (o.al !== undefined) { c.globalAlpha = Math.max(0, o.al); c.drawImage(s.c, o.x + s.x, o.y + s.y, s.w, s.h); c.globalAlpha = 1; return; } if (o.clip !== undefined && o.clip < 1) { if (o.grow) { const q = .3 + .7 * o.clip; c.drawImage(s.c, o.x + s.x * q, o.y + s.y * q + 10 * (1 - q), s.w * q, s.h * q); } else { const q = Math.max(.02, o.clip), h = s.c.height, top = Math.round(h * (1 - q)); c.drawImage(s.c, 0, top, s.c.width, h - top, o.x + s.x, o.y + s.y + top / SS, s.w, (h - top) / SS); } } else c.drawImage(s.c, o.x + s.x, o.y + s.y, s.w, s.h); if (o.arc && o.arc.dir <= 4) trail(c, o.arc, o.x, o.y); if (o.giant) giantLife(c, o.giant[0], o.x, o.y, o.giant[1]); if (o.life) townLife(c, ...o.life); if (o.fire) Fire.building(c, s, o.x, o.y, o.fire.size, o.fire.id, 1 - o.fire.hp / (o.fire.mhp * BURN)); if (o.sh) { c.strokeStyle = 'rgba(160,232,255,.8)'; c.fillStyle = 'rgba(150,225,255,.16)'; c.lineWidth = 1.4; c.beginPath(); c.ellipse(o.x, o.y - 11, o.sh + 5, o.sh + 9, 0, 0, 7); c.fill(); c.stroke(); } }; for (const o of L) blit(o); for (const o of flyers.sort((a, b) => a.k - b.k)) blit(o); for (const w of weavers) drawWeave(c, ...w, time);
     for (const s of G.shots) { const f = Math.min(1, s.t / s.T), arc = s.splash ? Math.sin(f * 3.14) * Math.min(90, s.T * 60) : 0, mz = s.muz === undefined ? s.muz = muzzleOf(s) : s.muz, sy = s.y - (s.z0 + (s.tz - s.z0) * f) * .75 - arc, ang = Math.atan2(s.ty - s.sy - (s.tz - s.z0) * .75, s.tx - s.sx); if (!vis[Math.min(n * n - 1, (s.y / TILE | 0) * n + (s.x / TILE | 0))]) continue;
       if (s.kind === 'shell') { drawShell(c, s, f, arc, mz); continue; }
       if (s.kind === 'thorn') { const [ox, oy, oz] = mz || [0, 0, 14], up = oz + (s.tz - oz) * f; drawThorns(c, s.x + ox * (1 - f), s.y + oy * (1 - f) - up * .75, Math.atan2(s.ty - s.sy - oy - (s.tz - oz) * .75, s.tx - s.sx - ox), s.t); continue; }

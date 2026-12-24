@@ -154,5 +154,5 @@ const WickHall = (() => {
     yard(m, t); if (t > 1) wing(m); if (t > 2) { shed(m); wickerMan(m, 47, 49); } longhouse(m); tower(m, t);
     if (!live) for (const p of parts(t)) p.build(m, t, 0);
   };
-  return { kit: { C, line, on, ring, thatch, gableTrim, horn, wheel, basket, barrel, reeds, bush, pit, lantern, arch }, parts, FIRES, LANTERNS: [[-44, 39.5, 11.5], [-16, 39.5, 11.5]], spire };
+  return { kit: { C, line, on, ring, thatch, gableTrim, horn, wheel, basket, barrel, reeds, bush, pit, lantern, arch, wall }, parts, FIRES, LANTERNS: [[-44, 39.5, 11.5], [-16, 39.5, 11.5]], spire };
 })();
