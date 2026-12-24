@@ -106,7 +106,7 @@ function renderInfo() {
   if (one) {
     const o = one, l = el.querySelector('.live'); if (!l) return; let h = ''; const m = (v, c = '') => `<div class="meter ${c}"><i style="width:${Math.max(0, Math.min(100, v * 100)).toFixed(1)}%"></i></div>`;
     if (o.d.neutral) h = `<div class="stats"><span><b>${o.amount}</b> ${o.type === 'mine' ? 'ore' : 'aether'} left</span><span>${esc(o.d.desc)}</span></div>`;
-    else { h = m(o.hp / o.mhp) + `<div class="stats"><span>Health <b>${Math.ceil(o.hp)} / ${o.mhp}</b></span>`; if (o.d.mana) h = h.replace('<div class="stats">', m(o.mana / 100, 'mana') + '<div class="stats">') + `<span>Mana <b>${o.mana | 0}</b></span>`; const plus = v => v > 0 ? ` <em>+${v}</em>` : ''; h += `<span>Armor <b>${o.d.ar}</b>${plus(G.armOf(o) - o.d.ar)}</span>`; if (o.d.dmg) h += `<span>Damage <b>${o.d.dmg}</b>${plus(G.dmgOf(o) - o.d.dmg)}</span><span>Range <b>${o.d.rng < 2 ? 'melee' : o.d.rng}</b>${o.d.rng < 2 ? '' : plus(G.rngOf(o) - o.d.rng)}</span>`; if (o.k === 'u') h += `<span>Speed <b>${o.d.spd}</b></span>`; if (o.type === 'siphon' && o.done) h += `<span>Aether left <b>${o.amount}</b></span>`; if (o.k === 'b' && o.d.sup) h += `<span>Supply <b>+${o.d.sup}</b></span>`; if (o.type === 'farm' && o.tier > 1 && o.owner === me) { const t = o.d.tiers[o.tier - 1]; h += `<span>Ore <b>+${t.ore}</b> in <b>${Math.max(1, Math.ceil(t.every - (o.sold || 0)))}s</b></span>`; } if (o.carry) h += `<span>Carrying <b>${o.carry.n} ${RES[o.carry.r]}</b></span>`; h += '</div>';
+    else { h = m(o.hp / o.mhp) + `<div class="stats"><span>Health <b>${Math.ceil(o.hp)} / ${o.mhp}</b></span>`; if (o.d.mana) h = h.replace('<div class="stats">', m(o.mana / 100, 'mana') + '<div class="stats">') + `<span>Mana <b>${o.mana | 0}</b></span>`; const plus = v => v > 0 ? ` <em>+${v}</em>` : ''; h += `<span>Armor <b>${o.d.ar}</b>${plus(G.armOf(o) - o.d.ar)}</span>`; if (o.d.dmg) h += `<span>Damage <b>${o.d.dmg}</b>${plus(G.dmgOf(o) - o.d.dmg)}</span><span>Range <b>${o.d.rng < 2 ? 'melee' : o.d.rng}</b>${o.d.rng < 2 ? '' : plus(G.rngOf(o) - o.d.rng)}</span>`; if (o.d.aura) h += `<span>Heals nearby <b>${o.d.aura.hps}/s</b></span>`; if (o.k === 'u') h += `<span>Speed <b>${o.d.spd}</b></span>`; if (o.type === 'siphon' && o.done) h += `<span>Aether left <b>${o.amount}</b></span>`; if (o.k === 'b' && o.d.sup) h += `<span>Supply <b>+${o.d.sup}</b></span>`; if (o.type === 'farm' && o.tier > 1 && o.owner === me) { const t = o.d.tiers[o.tier - 1]; h += `<span>Ore <b>+${t.ore}</b> in <b>${Math.max(1, Math.ceil(t.every - (o.sold || 0)))}s</b></span>`; } if (o.carry) h += `<span>Carrying <b>${o.carry.n} ${RES[o.carry.r]}</b></span>`; h += '</div>';
       if (o.k === 'b' && !o.done) h += `<div class="stats"><span>${o.owner !== me ? 'Under construction' : !o.active ? 'Waiting for builders: right-click it with workers' : o.crew ? `Builders <b>${Math.min(o.crew, CREW.max)}</b>${o.crew >= CREW.max ? ' (full crew)' : ''}</span><span>Speed <b>${o.rate.toFixed(1)}×</b>` : 'Growing on its own. Right-click it with workers to speed it up'}</span></div>` + m(o.prog, 'prog'); else if (o.q && o.q[0] && o.owner === me) { const q = o.q[0]; h += `<div class="stats">${q.k === 'u' && !q.paidSup ? 'Waiting for supply' : q.k === 'u' ? 'Training ' + U[q.id].name : q.k === 'r' ? 'Researching ' + UP[q.id].name : (o.type === 'hall' ? 'Raising ' : 'Upgrading to ') + bname(o.type, p.f, o.tier + 1)}</div>` + m(q.t / q.total, 'prog'); } }
     l.innerHTML = h;
   } else el.querySelectorAll('[data-s] i').forEach((i, k) => { const e = sel[k]; if (e) { const f = e.hp / e.mhp; i.style.width = f * 90 + '%'; i.style.background = f > .6 ? '#8fd14f' : f > .3 ? '#f0b83a' : '#e8533a'; } });
@@ -220,9 +220,9 @@ const LORE_CAST = {
     ['u', 'warrior', 'wick', 0, 1, 'Warrior'],
     ['u', 'swordsman', 'wick', 0, 1, 'Swordsman'],
     ['u', 'knight', 'wick', 0, 1, 'Mounted Knight'],
-    ['u', 'mender', 'wick', 0, 1, 'Lampmender'],
+    ['u', 'weaver', 'wick', 0, 1, 'Mage Basket Maker'],
     ['u', 'hound', 'wick', 0, 1, 'Clockhound'],
-    ['u', 'kiln', 'wick', 0, 1, 'Kilnwalker'],
+    ['u', 'giant', 'wick', 0, 1, 'Wicker Giant'],
   ],
   gloam: [
     ['u', 'grubber', 'gloam', 3, 1, 'Grubber'],
@@ -316,7 +316,7 @@ function mainMenu() {
 function initDemo() {
   G = null; demo = new Game({ size: 72, seed: 4242, demo: true, players: [{ faction: 'wick', color: 0 }, { faction: 'gloam', color: 1 }] }); demo.recount(); View.init(demo, $('oT').value === 'frost' ? 'frost' : 'rust'); demo.spawn = 0;
 }
-function demoSpawn(first) { const c = 36; for (const o of [0, 1]) { const n = demo.units.filter(u => u.owner === o).length; if (n > 8 && !first) continue; const L = o ? ['barkhide', 'quillback', 'barkhide', 'strider', 'quillback', 'elder', 'seer', 'bilecap', 'barkhide', 'moth'] : ['warrior', 'crossbowman', 'swordsman', 'knight', 'crossbowman', 'kiln', 'mender', 'thumper', 'swordsman', 'kite']; L.forEach((t, i) => { const u = demo.addU(t, o, c + (o ? 1 : -1) * ((first ? 4 : 13) + (i > 4 ? 3 : 0)), c - 7 + (i % 5) * 2); demo.order([u], { t: 'amove', x: c + (o ? -3 : 3), y: c - 7 + (i % 5) * 2 }); }); } }
+function demoSpawn(first) { const c = 36; for (const o of [0, 1]) { const n = demo.units.filter(u => u.owner === o).length; if (n > 8 && !first) continue; const L = o ? ['barkhide', 'quillback', 'barkhide', 'strider', 'quillback', 'elder', 'seer', 'bilecap', 'barkhide', 'moth'] : ['warrior', 'crossbowman', 'swordsman', 'knight', 'crossbowman', 'giant', 'weaver', 'thumper', 'swordsman', 'kite']; L.forEach((t, i) => { const u = demo.addU(t, o, c + (o ? 1 : -1) * ((first ? 4 : 13) + (i > 4 ? 3 : 0)), c - 7 + (i % 5) * 2); demo.order([u], { t: 'amove', x: c + (o ? -3 : 3), y: c - 7 + (i % 5) * 2 }); }); } }
 let loadJob = 0;
 function begin(o) {
   menuScreen('loading', false);

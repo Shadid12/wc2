@@ -6,9 +6,9 @@ const TEAM_COLORS = [['#2f8fd0', '#174a78'], ['#d8432e', '#7c1f16'], ['#e2a51f',
 const U = {}, B = {}, UP = {}, SP = {};
 const FACTIONS = {
   wick: {
-    name: 'Wicker Concord', worker: 'tinker', caster: 'mender',
+    name: 'Wicker Concord', worker: 'tinker', caster: 'weaver',
     blurb: 'Marshfolk and their living Wicker Kin. Heavy armor, long-range engines and healers. Keep Harvesters on site until construction is complete.',
-    units: ['tinker', 'warrior', 'swordsman', 'crossbowman', 'hound', 'knight', 'thumper', 'mender', 'kite', 'kiln'],
+    units: ['tinker', 'warrior', 'swordsman', 'crossbowman', 'hound', 'knight', 'thumper', 'weaver', 'kite', 'giant'],
   },
   gloam: {
     name: 'Gloamroot', worker: 'grubber', caster: 'seer', grows: true,
@@ -18,6 +18,9 @@ const FACTIONS = {
 };
 const unit = (id, f, o) => U[id] = Object.assign({ id, f, ar: 0, rng: 1.5, sight: 7, sup: 1, cd: 1.2, splash: 0, req: {} }, o);
 
+// Seconds one blow takes, landing halfway through. Heavy units may set their own `swing`.
+const swingOf = d => d.swing || Math.min(.62, d.cd * .8);
+
 // ---- Wicker Concord
 unit('tinker', 'wick', { name: 'Harvester', cls: 'worker', tools: true, hp: 40, dmg: 4, spd: 2.7, cost: [50, 0, 0], time: 12, from: 'hall', key: 'T', desc: 'Wicker-clad worker who gathers resources, builds and repairs. Male and female Harvesters train in turn.' });
 unit('warrior', 'wick', { name: 'Warrior', cls: 'melee', moves: 4, hp: 70, ar: 3, dmg: 10, cd: 1.15, spd: 2.5, cost: [75, 0, 0], time: 15, from: 'barracks', key: 'R', desc: 'Armored axe fighter. Holds the front line with a shield lit from the family lamp.' });
@@ -26,9 +29,9 @@ unit('crossbowman', 'wick', { name: 'Crossbowman', cls: 'ranged', moves: 3, hp: 
 unit('hound', 'wick', { name: 'Clockhound', cls: 'scout', hp: 50, ar: 1, dmg: 6, cd: .8, spd: 4.6, sight: 10, cost: [55, 15, 0], time: 11, from: 'barracks', key: 'C', desc: 'Fast wind-up scout. Bred by the village locksmith to chase poachers. Runs down workers.' });
 unit('knight', 'wick', { name: 'Mounted Knight', cls: 'cav', moves: 3, hp: 125, ar: 4, dmg: 15, cd: 1.2, spd: 3.9, cost: [120, 60, 0], sup: 2, time: 24, from: 'stable', key: 'R', bonus: 'ranged', desc: 'Heavy cavalry in gilded plate on a barded warhorse. +6 damage to ranged units, casters and engines.' });
 unit('thumper', 'wick', { name: 'Thumper', cls: 'siege', moves: 1, hp: 85, dmg: 42, cd: 3.4, rng: 9, minr: 2.5, sight: 9, splash: 1.3, proj: 'shell', spd: 1.7, cost: [130, 90, 30], sup: 3, time: 32, from: 'barracks', key: 'H', req: { tier: 2, b: ['smithy'] }, desc: 'Two gunners haul a wicker-bound siege mortar. Its shells deal splash damage beyond tower range. Cannot fire up close or at flyers.' });
-unit('mender', 'wick', { name: 'Lampmender', cls: 'caster', hp: 50, dmg: 7, cd: 1.6, rng: 4.5, sight: 8, aa: true, proj: 'spark', mana: 100, spd: 2.4, cost: [90, 0, 45], sup: 2, time: 26, from: 'sanctum', key: 'L', spells: ['mend', 'aegis', 'flare'], desc: 'Village healer trained to mend flesh and willow alike. Automatically heals wounded allies.' });
+unit('weaver', 'wick', { name: 'Mage Basket Maker', cls: 'caster', moves: 3, hp: 60, dmg: 13, cd: 1.8, swing: .8, rng: 4.5, sight: 8, aa: true, proj: 'thorn', mana: 100, aura: { r: 4.5, hps: 1.5 }, spd: 2.3, cost: [90, 0, 45], sup: 2, time: 26, from: 'sanctum', key: 'B', spells: ['aegis', 'flare'], desc: 'Dwarven weaver with a cane of living willow. Slowly heals every wounded ally around him, all the time, and hurls balls of burning thorn at ground and air.' });
 unit('kite', 'wick', { name: 'Storm Kite', cls: 'air', hp: 110, ar: 2, dmg: 16, cd: 1.5, rng: 3.5, sight: 10, air: true, aa: true, proj: 'arc', spd: 4.4, cost: [130, 60, 50], sup: 3, time: 30, from: 'aviary', key: 'K', desc: 'Flying lightning rig. Ignores terrain.' });
-unit('kiln', 'wick', { name: 'Kilnwalker', cls: 'heavy', hp: 330, ar: 7, dmg: 30, cd: 1.9, spd: 1.8, splash: .9, cost: [230, 90, 90], sup: 5, time: 45, from: 'barracks', key: 'K', req: { tier: 3, b: ['smithy'] }, desc: 'Furnace automaton. Slow, thick plate, sweeping blows.' });
+unit('giant', 'wick', { name: 'Wicker Giant', cls: 'heavy', moves: 3, hp: 370, ar: 7, dmg: 36, cd: 2.2, swing: 1.1, spd: 1.6, splash: .9, cost: [230, 90, 90], sup: 5, time: 45, from: 'barracks', key: 'G', req: { tier: 3, b: ['smithy'] }, desc: 'Colossal effigy of willow and iron-banded timber, driven by the hearth in its chest. Very slow and very tough. Its burning siege mallet strikes everyone around the target.' });
 // ---- Gloamroot
 unit('grubber', 'gloam', { name: 'Grubber', cls: 'worker', hp: 45, dmg: 4, spd: 2.7, cost: [50, 0, 0], time: 12, from: 'hall', key: 'G', desc: 'Gathers, plants structures and mends them.' });
 unit('barkhide', 'gloam', { name: 'Barkhide', cls: 'melee', hp: 92, ar: 1, dmg: 11, cd: 1.15, spd: 2.5, cost: [75, 0, 0], time: 15, from: 'barracks', key: 'B', desc: 'Thick-skinned brawler with a root club.' });
@@ -65,15 +68,14 @@ up('armor', { at: 'smithy', key: 'R', max: 2, name: 'Plate and bark', desc: '+1 
 up('ranged', { at: 'mill', key: 'R', max: 2, name: 'Keen points', desc: '+2 damage to ranged troops, flyers, towers and town halls per level.', cost: [[100, 80, 0], [170, 140, 30]], time: 40 });
 up('range', { at: 'mill', key: 'L', f: 'wick', name: 'Long lenses', desc: 'Crossbowmen, Bolt Towers and town halls gain +1 range.', cost: [[140, 120, 20]], time: 45, req: { tier: 2 } });
 up('regen', { at: 'mill', key: 'H', f: 'gloam', name: 'Heartwood', desc: 'All Gloamroot troops slowly regrow health.', cost: [[140, 120, 20]], time: 45, req: { tier: 2 } });
-up('aegis', { at: 'sanctum', key: 'E', f: 'wick', name: 'Study Aegis', desc: 'Lampmenders learn Aegis.', cost: [[100, 0, 40]], time: 35 });
-up('flare', { at: 'sanctum', key: 'T', f: 'wick', name: 'Study Sunflare', desc: 'Lampmenders learn Sunflare.', cost: [[130, 0, 70]], time: 45, req: { tier: 3 } });
+up('aegis', { at: 'sanctum', key: 'E', f: 'wick', name: 'Study Aegis', desc: 'Mage Basket Makers learn Aegis.', cost: [[100, 0, 40]], time: 35 });
+up('flare', { at: 'sanctum', key: 'T', f: 'wick', name: 'Study Sunflare', desc: 'Mage Basket Makers learn Sunflare.', cost: [[130, 0, 70]], time: 45, req: { tier: 3 } });
 up('rot', { at: 'sanctum', key: 'E', f: 'gloam', name: 'Study Rot Cloud', desc: 'Mire Seers learn Rot Cloud.', cost: [[100, 0, 40]], time: 35 });
 up('raise', { at: 'sanctum', key: 'T', f: 'gloam', name: 'Study Raise Thralls', desc: 'Mire Seers learn Raise Thralls.', cost: [[130, 0, 70]], time: 45, req: { tier: 3 } });
 
-SP.mend = { id: 'mend', name: 'Mend', key: 'Q', mana: 14, rng: 5, tgt: 'ally', desc: 'Heals 30. Cast automatically on wounded allies.' };
 SP.aegis = { id: 'aegis', name: 'Aegis', key: 'E', mana: 30, rng: 5.5, tgt: 'ally', need: 'aegis', desc: 'A shield that soaks 50 damage for 14 seconds.' };
 SP.flare = { id: 'flare', name: 'Sunflare', key: 'T', mana: 60, rng: 7, tgt: 'area', r: 2.4, need: 'flare', desc: 'Burst of light: 45 damage to enemies in the area.' };
-SP.frenzy = { id: 'frenzy', name: 'Frenzy', key: 'Q', mana: 20, rng: 5, tgt: 'ally', desc: '+50% attack speed for 10 seconds. Cast automatically on fighting allies.' };
+SP.frenzy = { id: 'frenzy', name: 'Frenzy', key: 'Q', mana: 20, rng: 5, tgt: 'ally', auto: true, desc: '+50% attack speed for 10 seconds. Cast automatically on fighting allies.' };
 SP.rot = { id: 'rot', name: 'Rot Cloud', key: 'E', mana: 45, rng: 7, tgt: 'area', r: 2.4, need: 'rot', desc: 'Lingering cloud: 9 damage a second for 6 seconds.' };
 SP.raise = { id: 'raise', name: 'Raise Thralls', key: 'T', mana: 55, rng: 4, tgt: 'area', r: 1, need: 'raise', desc: 'Raises two Sporethralls for 35 seconds.' };
 

@@ -118,5 +118,5 @@ const Fire = (() => {
   function hearth(c, x, y, h, seed) { tongue(c, 1, x, y + 1, h * .8, seed + 1, .95, 1.4); tongue(c, 0, x, y, h, seed); c.globalCompositeOperation = 'lighter'; light(c, x, y - h * .2, h * 2.1, .34 * flick(now, seed), .8); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; if (rnd() < dt * 1.5) addSmoke(x, y, h * .8, 3.2, 2.2, 0, 17, 2); if (rnd() < dt * .9) addEmber(x, y, 4, 5, 26, 1); }
   function chimney(x, y, h) { if (rnd() < dt * 2.2) addSmoke(x, y, h, 3, 2.6, 0, 17, 2); }
   function lamp(c, x, y, r, a, seed) { c.globalCompositeOperation = 'lighter'; light(c, x, y, r, a * flick(now * .7, seed)); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; }
-  return { prep, step, hearth, chimney, lamp, building, has, ruin, blast, over, reset, sheet, counts: () => [smoke.length, embers.length, live.size] };
+  return { prep, step, smoke: addSmoke, hearth, chimney, lamp, building, has, ruin, blast, over, reset, sheet, counts: () => [smoke.length, embers.length, live.size] };
 })();

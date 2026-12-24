@@ -614,12 +614,12 @@ const MenuArt = (() => {
         S.marshTree = sculpt(m => SCN.tree(m, 'heath', 0), { yaw: -.3, box: [-24, -48, 24, 10], scale: 1.7 });
         S.vent = sculpt(m => BM.any.vent(m), { yaw: .1, box: [-46, -24, 46, 18], scale: 1.45 });
       },
-      () => { S.kiln = sculpt(m => M.kiln(m, { w: .22, a: -1, t: 0 }), { yaw: .48, box: [-34, -52, 34, 12], scale: 1.72, team: CONCORD_TEAM }); },
+      () => { S.giant = sculpt(m => M.giant(m, { act: 'idle', t: .1 }), { yaw: 1, box: [-46, -76, 46, 24], scale: 1.45, team: CONCORD_TEAM }); },
       () => { S.elder = sculpt(m => M.elder(m, { w: .24, a: -1, t: .2 }), { yaw: 2.62, box: [-34, -56, 34, 12], scale: 1.85, team: GLOAM_TEAM }); },
       () => {
         S.warrior = sculpt(m => M.warrior(m, { act: 'idle', t: .72, n: 0 }), { yaw: .58, box: [-26, -38, 26, 10], scale: 2.3, team: CONCORD_TEAM });
         if (M.swordsman) S.swordsman = sculpt(m => M.swordsman(m, { act: 'idle', t: .18, n: 0 }), { yaw: .46, box: [-26, -42, 26, 10], scale: 2.2, team: CONCORD_TEAM });
-        S.mender = sculpt(m => M.mender(m, { w: 0, a: .35, t: .2 }), { yaw: .44, box: [-22, -38, 22, 10], scale: 2.05, team: CONCORD_TEAM });
+        S.weaver = sculpt(m => M.weaver(m, { act: 'idle', t: .2 }), { yaw: 1, box: [-24, -42, 24, 12], scale: 2.05, team: CONCORD_TEAM });
       },
       () => {
         S.harvesterF = sculpt(m => M.tinker(m, { w: 0, breath: .4, carry: 2, female: true }), { yaw: .68, box: [-20, -34, 20, 10], scale: 2.0, team: CONCORD_TEAM });
@@ -658,7 +658,7 @@ const MenuArt = (() => {
         paintMistBand(BH * .555, 34, 'rgba(34, 68, 72, 0.22)');
 
         // Midground titans & distant willow bed
-        place(S.kiln, BW * .466, BH * .628, .95, {
+        place(S.giant, BW * .466, BH * .628, .95, {
           haze: 'rgba(18, 28, 32, 0.14)', glow: 'rgba(255, 146, 54, 0.22)', gx: 10, gy: -36, gr: 55, shadowR: 34, turf: '#2c442c'
         });
         paintWillowStump(BW * .588, BH * .638, .78, false);
@@ -678,8 +678,8 @@ const MenuArt = (() => {
         place(S.harvesterF, BW * .480, BH * .720, .97, {
           glow: 'rgba(95, 224, 207, 0.18)', gx: -12, gy: -28, gr: 36, shadowR: 20, turf: '#2f492d'
         });
-        place(S.mender, BW * .518, BH * .700, .99, {
-          glow: 'rgba(255, 218, 120, 0.30)', gx: 18, gy: -52, gr: 62, shadowR: 22, turf: '#2f492d'
+        place(S.weaver, BW * .518, BH * .700, .99, {
+          glow: 'rgba(205, 238, 98, 0.26)', gx: -10, gy: -42, gr: 62, shadowR: 22, turf: '#2f492d'
         });
         if (S.swordsman) {
           place(S.swordsman, BW * .548, BH * .736, 1.0, {
@@ -846,8 +846,8 @@ const MenuArt = (() => {
       // Grand Pharos blazing beacon halo
       glowOrb(sx(.538), sy(.358), 135 * scale, '255, 202, 98', .24 * flick1 * fade);
       glowOrb(sx(.538), sy(.358), 34 * scale, '255, 240, 180', .48 * flick1 * fade);
-      // Lampmender staff & Warrior shield lamp
-      glowOrb(sx(.530), sy(.635), 48 * scale, '255, 214, 118', .25 * flick2 * fade);
+      // Mage Basket Maker's cane & Warrior shield lamp
+      glowOrb(sx(.512), sy(.645), 42 * scale, '205, 238, 98', .25 * flick2 * fade);
       glowOrb(sx(.587), sy(.726), 34 * scale, '255, 198, 96', .22 * flick1 * fade);
       // Aether Vent turquoise shimmer & rising vapor aura
       glowOrb(sx(.682), sy(.716), 90 * scale, '82, 235, 216', .25 * pulseAether * fade);
