@@ -349,7 +349,7 @@ class Game {
     if (t.k === 'u' && src && src.k && src.hp > 0 && t.d.cls !== 'worker') { if (!t.order && !t.auto && this.canHit(t, src)) t.auto = src.id; for (const o of this.units) if (o.owner === t.owner && !o.order && !o.auto && o.d.cls !== 'worker' && Math.abs(o.tx - t.tx) < 6 && Math.abs(o.ty - t.ty) < 6 && this.canHit(o, src)) o.auto = src.id; }
   }
   kill(e, src) {
-    if (!this.get(e.id)) return; if (e.k === 'u') { this.players[e.owner].stat.lost++; this.ev('die', e.x, e.y, { unit: e.type, female: e.female, dir: e.dir, owner: e.owner, air: e.d.air }); } else this.ev('collapse', e.x, e.y, { size: e.size, owner: e.owner }); this.remove(e);
+    if (!this.get(e.id)) return; if (e.k === 'u') { this.players[e.owner].stat.lost++; this.ev('die', e.x, e.y, { unit: e.type, female: e.female, dir: e.dir, owner: e.owner, air: e.d.air, load: e.carry?.r, from: src && src.x !== undefined ? Math.atan2(e.y - src.y, e.x - src.x) : undefined }); } else this.ev('collapse', e.x, e.y, { size: e.size, owner: e.owner }); this.remove(e);
     this.recount();
   }
 

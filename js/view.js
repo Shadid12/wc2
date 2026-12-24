@@ -9,7 +9,7 @@ const View = (() => {
   // Combos flow from one move into the next; against walls they favour heavy chops and cleaves
   const WF = { i: 30, w: 12, k: 16, d: 16 }, FALL_T = [1.3, 1.1], LIE = 7, b36 = n => n.toString(36);
   const COMBO = [0, 1, 2, 3, 1, 2, 0, 3, 0, 2], COMBO_B = [0, 0, 1, 0, 2];
-  const rigOf = type => type === 'kite' ? StormKite : type === 'swordsman' ? Swordsman : type === 'crossbowman' ? Crossbowman : type === 'knight' ? Knight : type === 'thumper' ? Thumper : type === 'giant' ? WickerGiant : type === 'weaver' ? BasketMage : Warrior, fallT = co => (rigOf(co.type).FALL_T || FALL_T)[co.n], wfOf = type => rigOf(type).FRAMES || WF;
+  const rigOf = type => type === 'kite' ? StormKite : type === 'swordsman' ? Swordsman : type === 'crossbowman' ? Crossbowman : type === 'knight' ? Knight : type === 'thumper' ? Thumper : type === 'giant' ? WickerGiant : type === 'weaver' ? BasketMage : type === 'tinker' ? HarvesterFall : Warrior, fallT = co => (rigOf(co.type).FALL_T || FALL_T)[co.n], wfOf = type => rigOf(type).FRAMES || WF;
   const moveOf = u => { const R = rigOf(u.type), cb = R.COMBO_B || COMBO_B, c = R.COMBO || COMBO; if (u.spelled && R.CAST) return R.CAST; if (u.vsAir && R.COMBO_A) return R.COMBO_A[u.combo % R.COMBO_A.length]; return u.vsB ? cb[u.combo % cb.length] : c[u.combo % c.length]; };
   // The simulation frees a fighter soon after the blow lands. Spread the follow-through over the whole
   // cooldown instead, so the weapon is drawn back under its own weight rather than freezing between blows.
@@ -49,6 +49,7 @@ const View = (() => {
   function poseOf(f, d) {
     if (f[0] === 'p') return { act: 'pack', t: parseInt(f[1], 36) / (wfOf(d.id).p - 1) };
     if (f[0] === 'h') return { w: 0, tool: +f[1], a: parseInt(f[2], 36) / HF[f[1]], t: 0, carry: null };
+    if (d.tools && f[0] === 'd') return { act: 'fall', n: +f[1], t: parseInt(f[2], 36) / (wfOf(d.id).d - 1) };
     if (d.moves) { const F = wfOf(d.id), n = parseInt(f[f.length - 1], 36), t = n / F[f[0]]; return f[0] === 'k' ? { act: 'blow', n: +f[1], t: blowTime(F, n) } : f[0] === 'd' ? { act: 'fall', n: +f[1], t: n / (F.d - 1) } : { act: f[0] === 'w' ? 'walk' : f[0] === 'c' ? 'heal' : 'idle', t }; }
     const n = +f[1] || 0, carry = f[2] ? +f[2] : null;
     if (d.tools) {
@@ -60,7 +61,7 @@ const View = (() => {
   }
   const unitKey = (type, color, dir, female) => type + (female ? ':f' : '') + color + dir;
   function unitSprite(type, color, dir, frame, female = false) {
-    const k = unitKey(type, color, dir, female) + frame; let s = sprites.get(k); if (s) return s; const d = U[type], g = grow(d), b = type === 'weaver' ? (frame[0] === 'd' ? [-56, -54, 62, 48] : [-38, -48, 52, 36]) : type === 'giant' ? (frame[0] === 'd' ? [-78, -90, 104, 88] : frame[0] === 'k' ? [-66, -98, 102, 72] : [-52, -72, 90, 56]) : big(d) ? [-50, -70, 78, 40] : type === 'knight' ? (frame[0] === 'd' ? [-72, -84, 92, 62] : [-52, -82, 84, 48]) : d.cls === 'cav' ? [-46, -64, 70, 40] : type === 'swordsman' ? [-56, -64, 74, 50] : type === 'crossbowman' ? [-56, -56, 66, 52] : d.moves ? [-46, -56, 64, 46] : [-40, -52, 60, 38];
+    const k = unitKey(type, color, dir, female) + frame; let s = sprites.get(k); if (s) return s; const d = U[type], g = grow(d), b = type === 'weaver' ? (frame[0] === 'd' ? [-56, -54, 62, 48] : [-38, -48, 52, 36]) : type === 'giant' ? (frame[0] === 'd' ? [-78, -90, 104, 88] : frame[0] === 'k' ? [-66, -98, 102, 72] : [-52, -72, 90, 56]) : big(d) ? [-50, -70, 78, 40] : type === 'knight' ? (frame[0] === 'd' ? [-72, -84, 92, 62] : [-52, -82, 84, 48]) : d.cls === 'cav' ? [-46, -64, 70, 40] : type === 'swordsman' ? [-56, -64, 74, 50] : type === 'crossbowman' ? [-56, -56, 66, 52] : d.moves ? [-46, -56, 64, 46] : d.tools && frame[0] === 'd' ? [-54, -56, 64, 48] : [-40, -52, 60, 38];
     const m = new R3.Model(), pose = M[type](m, { ...poseOf(frame, d), female });
     const box = type === 'kite' ? (frame[0] === 'd' ? [-62, -105, 62, 57] : [-50, -68, 50, 43]) : b;
     const yaw = dir * Math.PI / 4, c = R3.render(m, { yaw, box, scale: SS * g, team: TEAM_COLORS[color], shadow: !d.air, crop: true });
@@ -184,7 +185,7 @@ const View = (() => {
     G = g; theme = th; N1 = N1 || makeNoise(5); N2 = N2 || makeNoise(91); chunks = new Map(); const n = g.n, N = n * n; masks = { w: new Float32Array(N), d: new Float32Array(N), f: new Float32Array(N), r: new Float32Array(N) };
     for (let i = 0; i < N; i++) { const t = g.terr[i]; masks.w[i] = +(t === 2); masks.d[i] = +(t === 1); masks.r[i] = +(t === 3); masks.f[i] = +(t === 4); }
     vis = new Uint8Array(N); expl = new Uint8Array(N); fogA = new Float32Array(N).fill(255); fogC = document.createElement('canvas'); fogC.width = fogC.height = n; fogX = fogC.getContext('2d'); fogI = fogX.createImageData(n, n); for (let i = 0; i < N; i++) { fogI.data[i * 4] = 17; fogI.data[i * 4 + 1] = 13; fogI.data[i * 4 + 2] = 22; }
-    mini = document.createElement('canvas'); mini.width = mini.height = n; miniX = mini.getContext('2d'); miniTerrain(); parts.length = 0; corpses.length = 0; stains.length = 0; fx.length = 0; ruins.length = 0; Fire.reset(); blocks.clear(); chips.length = sparks.length = 0; stumps.clear();
+    mini = document.createElement('canvas'); mini.width = mini.height = n; miniX = mini.getContext('2d'); miniTerrain(); parts.length = 0; corpses.length = 0; stains.length = 0; fx.length = 0; ruins.length = 0; drops.length = gore.length = 0; Fire.reset(); blocks.clear(); chips.length = sparks.length = 0; stumps.clear();
   }
   function miniTerrain() { const T = THEMES[theme], c = [T.grass[0], T.dirt[0], T.water[0], T.rock[1], T.leaf[1]].map(hx), im = miniX.createImageData(G.n, G.n); for (let i = 0; i < G.n * G.n; i++) { const q = c[G.terr[i]], f = .86 + .2 * N2[(i * 7) % (NS * NS)]; im.data.set([q[0] * f, q[1] * f, q[2] * f, 255], i * 4); } miniX.putImageData(im, 0, 0); G.mapDirty = false; }
   function makeChunk(cx, cy) {
@@ -214,15 +215,57 @@ const View = (() => {
   const seesU = (u, me) => u.owner === me || vis[u.ty * G.n + u.tx]; const seesB = (b, me) => b.owner === me || b.seen;
 
   // ---------- effects
-  const parts = [], corpses = [], stains = [], fx = [], stumps = new Set();
+  const parts = [], corpses = [], stains = [], fx = [], stumps = new Set(), drops = [], gore = [];
   const puff = (x, y, z, n, col, sp, life, size, up = 30, grav = 60) => { if (parts.length > 700) return; for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, s = Math.random() * sp; parts.push({ x, y, z, vx: Math.cos(a) * s, vy: Math.sin(a) * s * .7, vz: up * (.4 + Math.random()), l: life * (.6 + Math.random() * .7), t: 0, c: Array.isArray(col) ? col[Math.random() * col.length | 0] : col, s: size * (.6 + Math.random() * .8), g: grav }); } };
+  // ---------- blood. Drops fly from the wound and each leaves its own spot; a pool then spreads under the body
+  const GORE = 20;
+  function bleed(x, y, z, way, n, force, g) {
+    for (let i = 0; i < n && drops.length < 260; i++) {
+      const a = way + (Math.random() - .5) * (i % 4 ? 1.1 : 3.2), v = force * (.25 + Math.random());
+      drops.push({ x, y, z: z + Math.random() * 5 - 2, vx: Math.cos(a) * v, vy: Math.sin(a) * v * .8, vz: 18 + Math.random() * 62, r: .6 + Math.random() ** 2 * 1.5, g });
+    }
+  }
+  function wound(x, y, z, way, pool, delay) {
+    // Uneven lobes, so no two pools share an outline
+    const g = { t: 0, spots: [], x: pool[0], y: pool[1], delay, r: 12 + Math.random() * 4, rim: Array.from({ length: 11 }, (_, i) => .72 + .2 * (i & 1) + Math.random() * .3) };
+    if (gore.length > 40) gore.shift(); gore.push(g); bleed(x, y, z, way, 24, 56, g); bleed(x, y, z, way + Math.PI, 5, 34, g); return g;
+  }
+  function stepGore(dt) {
+    for (let i = drops.length; i--;) {
+      const p = drops[i]; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.vz -= 230 * dt; if (p.z > 0) continue;
+      const v = Math.hypot(p.vx, p.vy); p.g.spots.push([p.x, p.y, p.r * (.9 + Math.random() * .4), Math.atan2(p.vy, p.vx), 1 + Math.min(1.1, v / 70)]); drops[i] = drops[drops.length - 1]; drops.pop();
+    }
+    for (let i = gore.length; i--;) if ((gore[i].t += dt) > GORE) gore.splice(i, 1);
+  }
+  function drawGore(c, x0, y0, x1, y1) {
+    for (const g of gore) {
+      if (g.x < x0 - 80 || g.x > x1 + 80 || g.y < y0 - 80 || g.y > y1 + 80) continue;
+      const dry = Math.min(1, g.t / 9); c.globalAlpha = Math.min(1, (GORE - g.t) / 5) * .88;
+      c.fillStyle = `rgb(${142 - 54 * dry | 0},${14 + 4 * dry | 0},${20 - 2 * dry | 0})`; c.beginPath();
+      for (const [x, y, r, a, k] of g.spots) { c.moveTo(x + Math.cos(a) * r * k, y + Math.sin(a) * r * k); c.ellipse(x, y, r * k, r * .8, a, 0, 7); }
+      c.fill();
+      const q = Math.max(0, Math.min(1, (g.t - g.delay) / 3.6)), s = g.r * (1 - (1 - q) ** 2.4); if (s < .5) { c.globalAlpha = 1; continue; }
+      const blob = (k, dx, dy) => { const n = g.rim.length, at = i => { const a = i % n / n * 2 * Math.PI, r = s * k * g.rim[i % n]; return [g.x + dx + Math.cos(a) * r, g.y + dy + Math.sin(a) * r * .78]; }; c.beginPath(); for (let i = 0; i <= n; i++) { const [ax, ay] = at(i), [bx, by] = at(i + 1), mx = (ax + bx) / 2, my = (ay + by) / 2; i ? c.quadraticCurveTo(ax, ay, mx, my) : c.moveTo(mx, my); } c.closePath(); c.fill(); };
+      c.fillStyle = '#4a0a10'; blob(1.06, 0, .5); c.fillStyle = `rgb(${132 - 48 * dry | 0},${12 + 4 * dry | 0},18)`; blob(.95, 0, 0);
+      c.globalAlpha *= .3 * (1 - dry); c.fillStyle = '#ff8f86'; c.beginPath(); c.ellipse(g.x - s * .42, g.y - s * .4, s * .26, s * .09, -.4, 0, 7); c.fill(); c.globalAlpha = 1;
+    }
+  }
+  const drawDrops = c => { c.lineCap = 'round'; for (const p of drops) { const y = p.y - p.z * .75; c.strokeStyle = p.r > 1.2 ? '#8e1018' : '#b51a22'; c.lineWidth = p.r * 1.5; c.beginPath(); c.moveTo(p.x, y); c.lineTo(p.x - p.vx * .022, y - (p.vy - p.vz * .75) * .022); c.stroke(); } };
+  // A Harvester is thrown the way the blow was going: onto the face if it came from behind, else onto the back
+  function harvesterDies(e) {
+    const { x, y } = e, a = e.dir * Math.PI / 4, way = e.from ?? a + (Math.random() < .5 ? 0 : Math.PI), n = Math.cos(way - a) > 0 ? 0 : 1, color = G.players[e.owner].color, co = { n, key: unitKey(e.unit, color, e.dir, e.female), type: e.unit, female: e.female, color, dir: e.dir, x, y, t: 0, life: LIE };
+    const F = HarvesterFall.FALLS[n], gr = grow(U[e.unit]), [f, s] = F.pool, ca = Math.cos(a), sa = Math.sin(a), T = fallT(co);
+    co.gore = wound(x, y, 17, way, [x + (f * ca - s * sa) * gr, y + (f * sa + s * ca) * gr], T * F.thud); corpses.push(co);
+    puff(x, y, 18, 6, ['#c99a3c', '#e7c378'], 44, .5, 1.3);
+    if (e.load !== undefined) puff(x - ca * 9, y - sa * 9, 20, 10, [['#ee923c', '#ffc56b'], ['#845232', '#f1c889'], ['#31beaf', '#80f6e5']][e.load], 48, .8, 2.4, 44, 110);
+  }
   function event(e) {
     const x = e.x, y = e.y; switch (e.type) {
       case 'hit': puff(x, y, 14, e.heavy ? 8 : 4, ['#fff1c4', '#e8c27a'], 60, .25, 1.8); break; case 'tick': if (e.kind === 'thorn') { puff(x, y, 14, 7, ['#ffb14a', '#ffe39a', '#8a5e3a', '#6f9440'], 62, .36, 1.7, 34, 90); fx.push({ k: 'ring', x, y: y - 10, t: 0, l: .22, r: 14, c: '255,190,90' }); break; } puff(x, y, 12, 3, '#efe2c0', 40, .22, 1.5); break;
       case 'chop': { const w = e.u && G.get(e.u); if (w && w.d.tools) { splinter(...blockAt(w)); break; } } puff(x, y, 12, 3, ['#b98a55', '#7a5a38'], 34, .45, 1.8); break; case 'fell': stumps.add(e.i); puff(x, y, 20, 16, THEMES[theme].leaf, 50, .8, 3); break;
       case 'boom': fx.push({ k: 'ring', x, y, t: 0, l: .35, r: 44, c: '255,214,140' }); puff(x, y, 8, 18, ['#ffb14a', '#ff7a2e', '#fff0b8'], 110, .4, 3.4, 60, 90); puff(x, y, 10, 10, ['#5a5452', '#3c3738'], 40, 1, 5, 34, -6); stains.push({ x, y, r: 22, c: '30,22,20', t: 0 }); break;
       case 'splat': case 'burst': fx.push({ k: 'ring', x, y, t: 0, l: .4, r: 56, c: '200,226,90' }); puff(x, y, 10, 24, ['#b4d43c', '#dcec7a', '#7d9a2c'], 110, .6, 3.4, 60, 100); stains.push({ x, y, r: 26, c: '92,112,30', t: 0 }); break;
-      case 'die': { if (!vis[(y / TILE | 0) * G.n + (x / TILE | 0)]) break; if (U[e.unit].moves) { const n = Math.random() < .5 ? 1 : 0; corpses.push({ n, key: unitKey(e.unit, G.players[e.owner].color, e.dir), type: e.unit, color: G.players[e.owner].color, dir: e.dir, x, y, t: 0, life: LIE }); if (e.unit === 'giant') { puff(x, y, 36, 16, ['#ffb14a', '#ff7a2e', '#fff0b8'], 80, .7, 2.2, 70, 110); for (let i = 0; i < 9; i++) Fire.smoke(x, y, 34 + i * 2, 6, 2, i < 3 ? 1 : 0, 26, 16); break; }
+      case 'die': { if (!vis[(y / TILE | 0) * G.n + (x / TILE | 0)]) break; if (U[e.unit].tools) { harvesterDies(e); break; } if (U[e.unit].moves) { const n = Math.random() < .5 ? 1 : 0; corpses.push({ n, key: unitKey(e.unit, G.players[e.owner].color, e.dir), type: e.unit, color: G.players[e.owner].color, dir: e.dir, x, y, t: 0, life: LIE }); if (e.unit === 'giant') { puff(x, y, 36, 16, ['#ffb14a', '#ff7a2e', '#fff0b8'], 80, .7, 2.2, 70, 110); for (let i = 0; i < 9; i++) Fire.smoke(x, y, 34 + i * 2, 6, 2, i < 3 ? 1 : 0, 26, 16); break; }
         if (e.unit === 'kite') {
           puff(x, y, 68, 16, ['#edffaf', '#a6f694', '#fff8ce'], 52, .64, 1.9, 24, 88);
           fx.push({ k: 'ring', x, y: y - 50, t: 0, l: .32, r: 22, c: '204,255,155' }); break;
@@ -253,18 +296,19 @@ const View = (() => {
       const hit = at(11, co.n ? -5 : 5);
       splinter(...hit); puff(...hit, 2, 18, dust, 54, .73, 3.4, 21, 38);
     }
+    if (co.gore && !co.thud && q >= F.thud) bleed(co.gore.x, co.gore.y, 3, a + (co.n ? Math.PI : 0), 9, 46, co.gore);
     if (!co.thud && q >= F.thud) { co.thud = 1; if (F.wreck) { splinter(...at(F.wreck[2], 0)); splinter(...at(F.wreck[3], 0)); puff(...at(F.wreck[2], 0), 6, 14, ['#ffb14a', '#ff7a2e', '#ffe39a'], 70, .8, 2, 60, 90); stains.push({ x: at(F.wreck[2], 0)[0], y: at(F.wreck[2], 0)[1], r: 34, c: '40,30,24', t: 0 }); }
       for (const f of F.wreck || (F.big ? [-18, -8, 2, 12, 22] : co.n ? [-4, -14, -20] : [4, 12, 20])) puff(...at(f, 0), 1, F.big ? 8 : 6, dust, F.big ? 70 : 46, F.big ? .75 : .55, F.big ? 4 : 3, 14, 6); }
     if (co.thud === 1 && F.herbs) { co.thud = 2; puff(...at(...F.herbs), 6, 12, ['#7f9b4b', '#d9bd6e', '#9a86c9', '#bb8f50'], 44, .8, 1.5, 40, 90); }
-    if (!co.clang && q >= F.clang) { co.clang = 1; const p = at(...(F.drop || (co.n ? [-12, 24] : [14, 18]))); puff(...p, 2, 4, '#fff1c4', 60, .22, 1.2); puff(...p, 1, 4, dust, 30, .4, 2.2, 10, 6); }
+    if (!co.clang && q >= F.clang) { co.clang = 1; const p = at(...(F.drop || (co.n ? [-12, 24] : [14, 18]))); if (!F.soft) puff(...p, 2, 4, '#fff1c4', 60, .22, 1.2); puff(...p, 1, 4, dust, 30, .4, 2.2, 10, 6); }
   }
   // Frames are drawn on demand within a small budget; until one is ready the nearest finished pose stands in
-  function warriorSprite(type, color, dir, f, draw) {
-    const key = unitKey(type, color, dir), F = wfOf(type); let s = sprites.get(key + f); if (s) return s; if (draw) return unitSprite(type, color, dir, f); const h = f.slice(0, -1), n = parseInt(f[f.length - 1], 36);
+  function warriorSprite(type, color, dir, f, draw, female) {
+    const key = unitKey(type, color, dir, female), F = wfOf(type); let s = sprites.get(key + f); if (s) return s; if (draw) return unitSprite(type, color, dir, f, female); const h = f.slice(0, -1), n = parseInt(f[f.length - 1], 36);
     for (let q = 1; q < F[f[0]]; q++) { s = sprites.get(key + h + b36(Math.max(0, n - q))) || (f[0] !== 'k' && sprites.get(key + h + b36(Math.min(F[f[0]] - 1, n + q)))); if (s) return s; }
-    return sprites.get(key + 'i0') || unitSprite(type, color, dir, 'i0');
+    return sprites.get(key + 'i0') || unitSprite(type, color, dir, 'i0', female);
   }
-  function stepFx(dt) { Fire.step(dt); stepChips(dt); for (let i = sparks.length; i--;) { const p = sparks[i]; if ((p.t += dt) > p.l) { sparks.splice(i, 1); continue; } p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 260 * dt; } for (let i = parts.length; i--;) { const p = parts[i]; p.t += dt; if (p.t > p.l) { parts[i] = parts[parts.length - 1]; parts.pop(); continue; } p.x += p.vx * dt; p.y += p.vy * dt; p.z = Math.max(0, p.z + p.vz * dt); p.vz -= p.g * dt; } for (const a of [corpses, stains, fx, ruins]) { for (const o of a) o.t += dt; } for (let i = ruins.length; i--;) if (ruins[i].t > ruins[i].l) ruins.splice(i, 1); for (let i = corpses.length; i--;) { const co = corpses[i]; if (co.type) landing(co); if (co.t > co.life) corpses.splice(i, 1); } while (stains[0] && (stains[0].t > 40 || stains.length > 120)) stains.shift(); for (let i = fx.length; i--;) if (fx[i].t > (fx[i].see ? 4 : fx[i].l)) fx.splice(i, 1); }
+  function stepFx(dt) { Fire.step(dt); stepGore(dt); stepChips(dt); for (let i = sparks.length; i--;) { const p = sparks[i]; if ((p.t += dt) > p.l) { sparks.splice(i, 1); continue; } p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 260 * dt; } for (let i = parts.length; i--;) { const p = parts[i]; p.t += dt; if (p.t > p.l) { parts[i] = parts[parts.length - 1]; parts.pop(); continue; } p.x += p.vx * dt; p.y += p.vy * dt; p.z = Math.max(0, p.z + p.vz * dt); p.vz -= p.g * dt; } for (const a of [corpses, stains, fx, ruins]) { for (const o of a) o.t += dt; } for (let i = ruins.length; i--;) if (ruins[i].t > ruins[i].l) ruins.splice(i, 1); for (let i = corpses.length; i--;) { const co = corpses[i]; if (co.type) landing(co); if (co.t > co.life) corpses.splice(i, 1); } while (stains[0] && (stains[0].t > 40 || stains.length > 120)) stains.shift(); for (let i = fx.length; i--;) if (fx[i].t > (fx[i].see ? 4 : fx[i].l)) fx.splice(i, 1); }
 
   // ---------- weapon trail: samples the same skeleton as the sprite, so streaks and lunges follow the real blade
   const sparks = [];
@@ -464,6 +508,7 @@ const View = (() => {
       if (t === 4) put(scenery('tree', h % 6), (x + .5) * TILE + jx, (y + .72) * TILE + jy * .6, (y + .72) * TILE + jy * .6); else if (t === 3) put(scenery('rock', h % 6), (x + .5) * TILE, (y + .6) * TILE, (y + .6) * TILE); else if (t === 2 && (h & 3) === 0) { const p = (time * .35 + (h % 100) / 100) % 1, w = Math.sin(p * 3.14) * 7, wx = (x + .5) * TILE + jx + p * 6, wy = (y + .5) * TILE + jy; c.moveTo(wx - w, wy); c.lineTo(wx + w, wy); } else if (stumps.has(i)) { const s = scenery('stump', 0); c.drawImage(s.c, (x + .5) * TILE + s.x + jx, (y + .7) * TILE + s.y, s.w, s.h); } }
     c.stroke();
     for (const s of stains) { if (s.t <= 0) continue; const a = Math.min(1, s.t * 1.5, (40 - s.t) / 8) * .5; const gr = c.createRadialGradient(s.x, s.y, 0, s.x, s.y, s.r); gr.addColorStop(0, `rgba(${s.c},${a})`); gr.addColorStop(1, `rgba(${s.c},0)`); c.fillStyle = gr; c.beginPath(); c.ellipse(s.x, s.y, s.r, s.r * .75, 0, 0, 7); c.fill(); }
+    drawGore(c, x0, y0, x1, y1);
     for (const q of G.clouds) { const b = q.kind === 'rot' ? '150,176,50' : '176,214,60'; for (let i = 0; i < 7; i++) { const a = i * .9 + time * .5, r = q.r * TILE * (.3 + .4 * ((i * 37 % 10) / 10)); c.fillStyle = `rgba(${b},${Math.min(.2, q.t * .15)})`; c.beginPath(); c.ellipse(q.x + Math.cos(a) * r, q.y + Math.sin(a) * r * .8, q.r * TILE * .55, q.r * TILE * .42, 0, 0, 7); c.fill(); } }
     const ring = (x, y, rx, ry, own, dash) => { c.strokeStyle = own ? '#d9ffb0' : '#ffb3a0'; c.lineWidth = 1.6; c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, 7); c.stroke(); };
     // A falling warrior is still among the standing, so sort him with them until he is down
@@ -471,7 +516,7 @@ const View = (() => {
     const flyers = [], weavers = [];
     for (const co of corpses) { if (co.type) {
       if (co.x < x0 - 60 || co.x > x1 + 60 || co.y < y0 - 60 || co.y > y1 + 105) continue;
-      const Fw = wfOf(co.type), q = co.t / fallT(co), f = 'd' + co.n + b36(Math.min(Fw.d - 1, q * (Fw.d - 1) + .5 | 0)), s = sprites.get(co.key + f) || warriorSprite(co.type, co.color, co.dir, f, mayDraw()), al = Math.min(1, (co.life - co.t) / 1.6);
+      const Fw = wfOf(co.type), q = co.t / fallT(co), f = 'd' + co.n + b36(Math.min(Fw.d - 1, q * (Fw.d - 1) + .5 | 0)), s = sprites.get(co.key + f) || warriorSprite(co.type, co.color, co.dir, f, mayDraw(), co.female), al = Math.min(1, (co.life - co.t) / 1.6);
       const airborne = co.type === 'kite' && !co.thud;
       if (airborne) kiteShadow(c, s, co.x, co.y, 0);
       if (q < 1) (airborne ? flyers : L).push({ s, x: co.x, y: co.y, k: co.y, al }); else { c.globalAlpha = Math.max(0, al); c.drawImage(s.c, co.x + s.x, co.y + s.y, s.w, s.h); c.globalAlpha = 1; } continue; }
@@ -535,7 +580,7 @@ const View = (() => {
       if (s.kind === 'thorn') { const [ox, oy, oz] = mz || [0, 0, 14], up = oz + (s.tz - oz) * f; drawThorns(c, s.x + ox * (1 - f), s.y + oy * (1 - f) - up * .75, Math.atan2(s.ty - s.sy - oy - (s.tz - oz) * .75, s.tx - s.sx - ox), s.t); continue; }
       if (mz) { const [ox, oy, oz] = mz, up = oz + (s.tz - oz) * f; drawBolt(c, s.x + ox * (1 - f), s.y + oy * (1 - f) - up * .75, Math.atan2(s.ty - s.sy - oy - (s.tz - oz) * .75, s.tx - s.sx - ox)); continue; }
       if (s.kind === 'bolt' || s.kind === 'quill') { c.strokeStyle = s.kind === 'bolt' ? '#f3e3b4' : '#efe6cf'; c.lineWidth = 1.8; c.beginPath(); c.moveTo(s.x, sy); c.lineTo(s.x - Math.cos(ang) * 11, sy - Math.sin(ang) * 11); c.stroke(); } else { const q = { shell: ['#2b2526', 4.4], bile: ['#b4d43c', 4.6], spark: ['#ffe08a', 3], spore: ['#e36bd0', 3], dust: ['#e9d9a0', 3.4] }[s.kind]; c.fillStyle = q[0]; c.strokeStyle = 'rgba(20,14,20,.6)'; c.lineWidth = 1; c.beginPath(); c.arc(s.x, sy, q[1], 0, 7); c.fill(); c.stroke(); if (s.kind !== 'shell' && Math.random() < .5) puff(s.x, s.y, (s.y - sy) / .75, 1, q[0], 6, .3, 1.8, 2, 0); if (s.splash) { c.fillStyle = 'rgba(14,12,26,.3)'; c.beginPath(); c.ellipse(s.x, s.y, 5, 3, 0, 0, 7); c.fill(); } } }
-    drawChips(c, true); drawSparks(c); for (const p of parts) { c.globalAlpha = Math.min(1, (p.l - p.t) / p.l * 1.6); c.fillStyle = p.c; const s = p.s * (p.g < 0 ? 1 + p.t : 1); c.beginPath(); c.arc(p.x, p.y - p.z * .75, s, 0, 7); c.fill(); } c.globalAlpha = 1; Fire.over(c, x0, y0, x1, y1);
+    drawChips(c, true); drawDrops(c); drawSparks(c); for (const p of parts) { c.globalAlpha = Math.min(1, (p.l - p.t) / p.l * 1.6); c.fillStyle = p.c; const s = p.s * (p.g < 0 ? 1 + p.t : 1); c.beginPath(); c.arc(p.x, p.y - p.z * .75, s, 0, 7); c.fill(); } c.globalAlpha = 1; Fire.over(c, x0, y0, x1, y1);
     for (const f of fx) if (f.t < f.l && !f.txt) { const q = f.t / f.l; c.strokeStyle = `rgba(${f.c},${1 - q})`; c.lineWidth = 3.5 * (1 - q) + .5; c.beginPath(); c.ellipse(f.x, f.y, f.r * Math.sqrt(q), f.r * Math.sqrt(q) * .75, 0, 0, 7); c.stroke(); }
     if (!S.reveal) { c.imageSmoothingEnabled = true; c.drawImage(fogC, 0, 0, n * TILE, n * TILE); }
     for (const f of fx) if (f.txt && f.t < f.l) { // ore earned, rising from the building with its gem

@@ -33,6 +33,17 @@ function fail(t) { say(t, true); Snd.play('error'); }
 const G1 = { move: 'M4 12h15M13 6l6 6-6 6', stop: 'M6 6h12v12H6z', attack: 'M5 19L18 6l2-3-3 1L5 16zM4 14l6 6', hold: 'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z', patrol: 'M4 9h13l-4-4M20 15H7l4 4', build: 'M4 20l9-9M11 5l8 8M13 3l8 8-3 3-8-8z', repair: 'M4 20l9-9M20 5l-4 4-2-2 4-4a5 5 0 0 0-5 8M13 11a5 5 0 0 0 7-6', gather: 'M4 20L15 9M8 5c5-2 10 1 12 7-4-4-8-6-12-7z', cancel: 'M6 6l12 12M18 6L6 18', back: 'M10 6l-6 6 6 6M4 12h16', up: 'M12 20V5M6 11l6-6 6 6M5 21h14', rally: 'M6 21V4l12 4-12 4', drop: 'M12 3v12M7 10l5 5 5-5M4 20h16', mend: 'M12 5v14M5 12h14', aegis: 'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6zM12 8v8M8 12h8', flare: 'M12 8a4 4 0 1 0 .1 0M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M5 19l2-2', frenzy: 'M13 2L5 14h6l-1 8 9-13h-6z', rot: 'M7 17a4 4 0 0 1 0-8 5 5 0 0 1 10 0 4 4 0 0 1 0 8zM9 20v1M13 20v2M16 20v1', raise: 'M12 21V10M6 10a6 5 0 0 1 12 0zM4 21c1-4 3-4 4-4M20 21c-1-4-3-4-4-4', melee: 'M5 19L18 6l2-3-3 1L5 16zM4 14l6 6', armor: 'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z', ranged: 'M4 20L20 4M14 4h6v6M4 15v5h5', range: 'M3 12c4-7 14-7 18 0-4 7-14 7-18 0zM12 9a3 3 0 1 0 .1 0', regen: 'M12 20C4 15 3 10 6 7c3-2 5 0 6 2 1-2 3-4 6-2 3 3 2 8-6 13z' };
 const svg = k => `<svg viewBox="0 0 24 24"><path d="${G1[k] || G1.up}"/></svg>`;
 const img = (k, id, tier, female) => `<img alt="" src="${View.icon(k, id, P().f, P().color, tier, female)}">`;
+const buildEmblems = {
+  barracks: `<path fill="#a83e32" d="M3 5L12 2l9 3v6q0 7-9 11-9-4-9-11z"/>
+    <path fill="#fff3d2" stroke="none" d="M10.5 13V7L12 4l1.5 3v6h3v2h-3v3h-3v-3h-3v-2z"/>`,
+  stable: `<path fill="#ffcd6b" stroke="none" d="M3 22c1-6 5-9 6-14L7 3l5 2 3-3 1 5 6 8-1 3-4 1-5-4c0 3 2 5 4 7z"/>
+    <path fill="#241a18" stroke="none" d="M13 9l4 2-3 1zM18 15l2 1-2 1z"/>`
+};
+function buildIcon(id) {
+  const art = img('b', id);
+  const emblem = P().f === 'wick' && buildEmblems[id];
+  return emblem ? `${art}<svg class="emblem" viewBox="0 0 24 24" aria-hidden="true">${emblem}</svg>` : art;
+}
 // Preview in completion order across halls. A cancellation can change the next portrait.
 function harvesterPreview(hall) {
   const p = P(), jobs = [];
@@ -52,7 +63,7 @@ function setMode(m) { mode = m; cv.classList.toggle('aim', !!m); $('hint').textC
 function buildCmds() {
   alive(); const ms = mine(), us = units(), L = []; const add = o => L.push(o); if (!ms.length) return L; const p = P();
   if (sub === 'build') {
-    for (const id of BUILD_MENU) { const d = B[id], miss = G.missing(p, d.req); add({ k: d.key, ic: img('b', id), name: bname(id, p.f), desc: (p.f === 'wick' && d.wdesc) || d.desc, cost: d.cost, miss, fn: () => { if (miss.length) return fail('Requires ' + miss.join(', ')); const i = d.cost.findIndex((c, i) => p.res[i] < c); if (i >= 0) return fail('Not enough ' + RES_NAME[i].toLowerCase()); sub = null; setMode({ t: 'place', b: id, hint: `Place ${bname(id, p.f)}. ${us.filter(u => u.d.cls === 'worker').length > 1 ? 'All selected workers will build it. ' : ''}Shift keeps placing, right-click cancels.` }); } }); }
+    for (const id of BUILD_MENU) { const d = B[id], miss = G.missing(p, d.req); add({ k: d.key, ic: buildIcon(id), name: bname(id, p.f), desc: (p.f === 'wick' && d.wdesc) || d.desc, cost: d.cost, miss, fn: () => { if (miss.length) return fail('Requires ' + miss.join(', ')); const i = d.cost.findIndex((c, i) => p.res[i] < c); if (i >= 0) return fail('Not enough ' + RES_NAME[i].toLowerCase()); sub = null; setMode({ t: 'place', b: id, hint: `Place ${bname(id, p.f)}. ${us.filter(u => u.d.cls === 'worker').length > 1 ? 'All selected workers will build it. ' : ''}Shift keeps placing, right-click cancels.` }); } }); }
     add({ k: 'Escape', kl: 'Esc', ic: svg('back'), name: 'Back', fn: () => { sub = null; } }); return L;
   }
   if (us.length) {
@@ -86,7 +97,7 @@ function buildCmds() {
 // Workers answer for their own jobs (crew); otherwise the lead unit answers 'move', 'attack' or 'hold'.
 function ack(crew, task) {
   if (crew?.length && crew[0].type === 'tinker') Snd.harvester(task, crew);
-  else if (!crew && task && units()[0]?.type === 'warrior') Snd.warrior(task);
+  else if (!crew && task && Snd.hasVoice(units()[0]?.type)) Snd.troop(units()[0].type, task);
   else Snd.play('ack_' + P().f);
 }
 
@@ -125,7 +136,7 @@ $('info').addEventListener('click', e => { const q = e.target.closest('[data-q]'
 function hud() { const p = P(); for (let i = 0; i < 3; i++) $('r' + i).lastElementChild.textContent = p.res[i]; $('rs').lastElementChild.textContent = p.sup + '/' + p.cap; $('rs').classList.toggle('bad', p.sup >= p.cap); const idle = G.units.filter(u => u.owner === me && u.d.cls === 'worker' && !u.order).length; $('idle').lastElementChild.textContent = idle; $('idle').classList.toggle('none', !idle); const t = G.time | 0; $('clock').textContent = `${t / 60 | 0}:${String(t % 60).padStart(2, '0')}`; renderCard(); renderInfo(); for (const d of [...$('log').children]) if (clock - d.born > 6) d.remove(); else if (clock - d.born > 5) d.style.opacity = 0; View.drawMini($('mini'), cam, W, H, me, ended, pings); }
 
 // ---------- selection
-function setSel(a, quiet) { sel = a; sub = null; if (mode) setMode(null); isig = sig = ''; if (a.length && !quiet && a[0].owner === me) a[0].type === 'warrior' ? Snd.warrior('select') : Snd.play('sel_' + P().f); hudT = 0; }
+function setSel(a, quiet) { sel = a; sub = null; if (mode) setMode(null); isig = sig = ''; if (a.length && !quiet && a[0].owner === me) Snd.hasVoice(a[0].type) ? Snd.troop(a[0].type, 'select') : Snd.play('sel_' + P().f); hudT = 0; }
 function pick(x, y) {
   let b = null, bd = 1e9; for (const u of G.units) { if (u.hidden || !View.seesU(u, me) || u.vx === undefined) continue; const big = ['heavy', 'siege', 'cav', 'air'].includes(u.d.cls), cy = u.vy - (u.type === 'kite' ? 48 : u.d.air ? 36 : big ? 18 : 11), d = Math.hypot(x - u.vx, (y - cy) * .85); if (d < (u.type === 'kite' ? 30 : big ? 25 : 17) && d < bd) { bd = d; b = u; } } if (b) return b;
   for (const b of G.blds) if (!b.covered && View.seesB(b, me) && (b.vis || b.owner === me || b.seen) && x >= b.tx * TILE && x < (b.tx + b.size) * TILE && y >= b.ty * TILE - 12 && y < (b.ty + b.size) * TILE) return b; return null;
@@ -351,7 +362,7 @@ function shaken(dt) { if (!shakeOn() || paused) { shk = 0; return cam; } shk = M
 const SFX = { swing: 'swing', hit: 'hit', chop: 'chop', fell: 'fell', boom: 'boom', splat: 'splat', burst: 'splat', die: 'die', collapse: 'collapse', spell: 'spell', place: 'place' };
 function events() { for (const e of G.events) { const mineE = e.owner === me, i = (e.y / TILE | 0) * G.n + (e.x / TILE | 0), vis = View.isVis(i) || mineE; if (vis) { View.event(e); const [cx, cy] = [cam.x + W / 2 / cam.z, cam.y + H / 2 / cam.z], v = Math.max(0, 1 - Math.hypot(e.x - cx, e.y - cy) / 1000); shake(e, Math.min(1, v * 1.25)); if (SFX[e.type]) Snd.play(SFX[e.type], v); if (e.type === 'shot') Snd.play(e.kind === 'shell' || e.kind === 'bile' ? 'cannon' : e.kind === 'arc' ? 'arc' : 'shot', v); if (e.type === 'drop' && mineE) Snd.play('drop', v); if (e.type === 'income' && mineE) { View.fx.push({ txt: '+' + e.n, x: e.x + 4, y: e.y - 66, t: 0, l: 1.7 }); Snd.play('drop', v * .5); } }
   if (e.type === 'defeat') { say(`${FACTIONS[G.players[e.owner].f].name} ${e.owner === me ? '(you) ' : ''}defeated`); } if (!mineE) continue;
-  if (e.type === 'msg') fail(e.text); if (e.type === 'alarm') { const [x1, y1] = toW(W, H); lastAlert = e; pings.push({ x: e.x, y: e.y, t: 0 }); if (e.x < cam.x || e.y < cam.y || e.x > x1 || e.y > y1) { say(e.b ? 'Your base is under attack' : 'Your forces are under attack', true); Snd.play('alarm'); } } if (e.type === 'built') { say(`${e.name} complete`); Snd.play('built'); } if (e.type === 'ready') { Snd.play('ready'); if (e.unit === 'warrior') Snd.warrior('ready'); } if (e.type === 'research') { say(`${e.name} complete`); Snd.play('research'); } } G.events.length = 0; }
+  if (e.type === 'msg') fail(e.text); if (e.type === 'alarm') { const [x1, y1] = toW(W, H); lastAlert = e; pings.push({ x: e.x, y: e.y, t: 0 }); if (e.x < cam.x || e.y < cam.y || e.x > x1 || e.y > y1) { say(e.b ? 'Your base is under attack' : 'Your forces are under attack', true); Snd.play('alarm'); } } if (e.type === 'built') { say(`${e.name} complete`); Snd.play('built'); } if (e.type === 'ready') { Snd.play('ready'); if (Snd.hasVoice(e.unit)) Snd.troop(e.unit, 'ready'); } if (e.type === 'research') { say(`${e.name} complete`); Snd.play('research'); } } G.events.length = 0; }
 
 // ---------- main loop
 function frame(now) {

@@ -84,10 +84,51 @@ function choppingBlock(m, s) {
   const t = [0, .24, .75, 1.35, 1.57][s], off = [0, 1.7, 3.6, 6.4, 8][s], z = [0, 5.6, 5, 2.6, 1.7][s]; for (const y of [1, -1]) { const a = t * y, dy = Math.sin(a) * 7, dz = Math.cos(a) * 7, ny = -Math.cos(a) * y * .75, nz = Math.sin(Math.abs(a)) * .75; m.cyl(y * 1.2 * (s > 2), off * y, z, y * 1.2, off * y + dy, z + dz, 1.75, 1.7, '#7a5233', 'l'); m.cyl(y * 1.2 * (s > 2), off * y + ny, z + nz, y * 1.2, off * y + dy + ny, z + dz + nz, 1.45, 1.4, '#e6c18b'); }
 }
 function woodPile(m, n) { const L = [[-2.2, 0, 1.8], [2.2, .4, 1.8], [0, .2, 5]]; for (let i = 0; i < n; i++) { const [x, y, z] = L[i]; m.cyl(x, y - 5.4, z, x + .3, y + 5.4, z, 2.1, 2.1, i & 1 ? '#7a5233' : '#6d482d', 'n'); m.cyl(x + .3, y + 5.3, z, x + .3, y + 5.7, z, 1.75, 1.7, '#e6c18b'); m.cyl(x, y - 5.7, z, x, y - 5.3, z, 1.7, 1.75, '#e6c18b'); } }
+// Clothes and head are shared by the working poses and by the fall in harvesterfall.js
+const harvesterLook = female => ({ female, linen: female ? '#ead7ac' : '#d5bd94', hair: female ? '#8d4524' : '#574031', width: female ? 4.25 : 4.95, skin: female ? '#f1b58a' : '#d89969' });
+function harvesterHem(m, { width, linen }, b) {
+  m.post(0, 0, 6.5 + b, 4.5, 5.45, width - .2, linen, 'n');
+  m.post(0, 0, 10.2 + b, 1.25, width + .25, width + .1, '#67442b');
+  m.box(width, 0, 10.8 + b, .5, 1, .7, P.brass, 'm');
+}
+function harvesterVest(m, { width }, b) {
+  m.post(.25, 0, 11 + b, 6.5, width - .35, width + .2, WICK, 'w');
+  m.el(0, 0, 18 + b, width + .15, width + .75, 1.75, 'T');
+}
+function harvesterHead(m, { female, hair, skin }, hx, hz, lift, lean) {
+  m.el(hx, 0, hz, 3.7, 3.55, 4, skin);
+  m.el(hx - 1.65, 0, hz - .6, 3.25, 3.96, 4.25, hair, 'n');
+  m.el(hx + 3.65, 0, hz - .45, female ? .68 : 1, .8, .95, skin);
+  for (const side of [-1, 1]) {
+    m.el(hx + 3.3, 1.55 * side, hz + .4, .53, .55, .67, '#382523');
+    m.el(hx + 3.05, 1.65 * side, hz + 1.38, .5, .94, .28, hair);
+    if (female) {
+      const sway = .6 * lift * side + .3 * lean;
+      m.limb(hx - .5, 3.2 * side, hz + .7, hx + 1.4, 4.1 * side, hz - 3.6, 1.6, 1.28, hair, 'n');
+      for (let i = 0; i < 4; i++) {
+        const x = hx + 1.8 + i * .5 + sway * i / 3, y = (4.25 - .18 * i) * side;
+        m.el(x, y, hz - 4.6 - 1.25 * i, 1.24 - i * .09, 1.1, 1.28, i === 3 ? 'T' : i === 1 ? '#ad5c2b' : hair, 'n');
+      }
+    } else {
+      m.limb(hx + .4, 3.1 * side, hz, hx + 2.6, 2.2 * side, hz - 3.4, 1.25, 1.5, hair, 'n');
+      m.limb(hx + 3.85, .4 * side, hz - 1.6, hx + 3.35, 2.3 * side, hz - 2.45, .78, .68, '#68513d');
+    }
+  }
+  if (female) m.el(hx + 3.2, 0, hz - 1.9, .42, 1.02, .26, '#9e4c3a');
+  else m.el(hx + 2.75, 0, hz - 3.6, 2.55, 3.17, 2.65, '#604835', 'n');
+}
+function harvesterHat(m, { female }, cx, cz, lift) {
+  const brim = female ? 6.1 : 6.55;
+  const hat = (z, h, r1, r2, c) => m.cyl(cx - z * .22, 0, cz + z, cx - (z + h) * .22, 0, cz + z + h, r1, r2, c, 'y');
+  hat(-.45, .55, brim, brim, '#a57237');
+  hat(0, .92, brim, 4.25, STRAW);
+  hat(.8, female ? 2.75 : 3.4, 4.05, 3.35, STRAW);
+  hat(.85, 1.3, 4.23, 4, 'T');
+  if (female) m.limb(cx, 4, cz + 1.3, cx - 3.8 + .5 * lift, 5.75, cz - 2.1, .83, .56, 'T');
+}
 M.tinker = (m, p) => {
-  const female = p.female, full = p.carry != null, tool = p.tool ?? -1;
-  const linen = female ? '#ead7ac' : '#d5bd94', hair = female ? '#8d4524' : '#574031';
-  const width = female ? 4.25 : 4.95, skin = female ? '#f1b58a' : '#d89969';
+  if (p.act === 'fall') return HarvesterFall.draw(m, p);
+  const look = harvesterLook(p.female), { female, linen, width, skin } = look, full = p.carry != null, tool = p.tool ?? -1;
   const o = tool >= 0 ? rigPose(...HMOVES[tool], p.a) : rigPose(HREST);
   const step = p.w, lift = p.lift || 0, breath = p.breath || 0;
   const b = .75 * lift * lift + breath * .36;
@@ -111,12 +152,9 @@ M.tinker = (m, p) => {
   }
   // Flared linen hem, leather belt, woven vest and a narrow team-coloured collar.
   m.pose(o.tw * .45, o.ln * .5, o.st, o.up);
-  m.post(0, 0, 6.5 + b, 4.5, 5.45, width - .2, linen, 'n');
-  m.post(0, 0, 10.2 + b, 1.25, width + .25, width + .1, '#67442b');
-  m.box(width, 0, 10.8 + b, .5, 1, .7, P.brass, 'm');
+  harvesterHem(m, look, b);
   m.pose(o.tw, o.ln, o.st, o.up);
-  m.post(.25, 0, 11 + b, 6.5, width - .35, width + .2, WICK, 'w');
-  m.el(0, 0, 18 + b, width + .15, width + .75, 1.75, 'T');
+  harvesterVest(m, look, b);
   if (tool !== 0) {
     for (const side of [-1, 1]) m.limb(-4.5, 3 * side, 16 + b, 2.8, (width - 1) * side, 18 + b, .7, .7, P.leather);
     backBasket(m, -width - 3.25, 9.3 + b + .32 * step, p.carry);
@@ -137,34 +175,9 @@ M.tinker = (m, p) => {
   // Keep the face forward through the swing. The braids follow a half step behind.
   const hx = 1.8, hz = 22.6 + b + breath * .2;
   m.pose(o.tw * .35, 0, o.st + lean(hz) * Math.cos(o.tw), o.up);
-  m.el(hx, 0, hz, 3.7, 3.55, 4, skin);
-  m.el(hx - 1.65, 0, hz - .6, 3.25, 3.96, 4.25, hair, 'n');
-  m.el(hx + 3.65, 0, hz - .45, female ? .68 : 1, .8, .95, skin);
-  for (const side of [-1, 1]) {
-    m.el(hx + 3.3, 1.55 * side, hz + .4, .53, .55, .67, '#382523');
-    m.el(hx + 3.05, 1.65 * side, hz + 1.38, .5, .94, .28, hair);
-    if (female) {
-      const sway = .6 * lift * side + .3 * o.ln;
-      m.limb(hx - .5, 3.2 * side, hz + .7, hx + 1.4, 4.1 * side, hz - 3.6, 1.6, 1.28, hair, 'n');
-      for (let i = 0; i < 4; i++) {
-        const x = hx + 1.8 + i * .5 + sway * i / 3, y = (4.25 - .18 * i) * side;
-        m.el(x, y, hz - 4.6 - 1.25 * i, 1.24 - i * .09, 1.1, 1.28, i === 3 ? 'T' : i === 1 ? '#ad5c2b' : hair, 'n');
-      }
-    } else {
-      m.limb(hx + .4, 3.1 * side, hz, hx + 2.6, 2.2 * side, hz - 3.4, 1.25, 1.5, hair, 'n');
-      m.limb(hx + 3.85, .4 * side, hz - 1.6, hx + 3.35, 2.3 * side, hz - 2.45, .78, .68, '#68513d');
-    }
-  }
-  if (female) m.el(hx + 3.2, 0, hz - 1.9, .42, 1.02, .26, '#9e4c3a');
-  else m.el(hx + 2.75, 0, hz - 3.6, 2.55, 3.17, 2.65, '#604835', 'n');
+  harvesterHead(m, look, hx, hz, lift, o.ln);
   // Tipped-back straw brim and a single ribbon, visible even at map scale.
-  const cx = hx - 1.95, cz = hz + 2.45, brim = female ? 6.1 : 6.55;
-  const hat = (z, h, r1, r2, c) => m.cyl(cx - z * .22, 0, cz + z, cx - (z + h) * .22, 0, cz + z + h, r1, r2, c, 'y');
-  hat(-.45, .55, brim, brim, '#a57237');
-  hat(0, .92, brim, 4.25, STRAW);
-  hat(.8, female ? 2.75 : 3.4, 4.05, 3.35, STRAW);
-  hat(.85, 1.3, 4.23, 4, 'T');
-  if (female) m.limb(cx, 4, cz + 1.3, cx - 3.8 + .5 * lift, 5.75, cz - 2.1, .83, .56, 'T');
+  harvesterHat(m, look, hx - 1.95, hz + 2.45, lift);
   if (tool < 0) return;
   m.pose(o.tw, 0, o.st, o.up);
   const wood = '#865634', steel = '#9daab0';

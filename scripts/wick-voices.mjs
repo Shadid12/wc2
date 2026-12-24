@@ -20,7 +20,7 @@ const casts = {
       concord: '[confident] For the Concord!',
     },
   },
-  // Line names are <moment>-<take>; keep them in step with warriorLines in js/audio.js.
+  // Line names are <moment>-<take>; keep them in step with troopLines in js/audio.js.
   warrior: {
     voices: { '': 'TLS15X9bCEDl1vGoUK57' }, // Fjalar, a gruff Scot from the shared voice library
     lines: {
@@ -35,6 +35,22 @@ const casts = {
       'attack-2': "[shouting] I'll split ye like kindlin'!",
       'attack-3': '[shouting] For the Concord!',
       'hold-1': "[defiant] They'll no' get past me!",
+    },
+  },
+  knight: {
+    voices: { '': 'onwK4e9ZLuTAKqWW03F9' }, // Daniel, a crisp and courtly Englishman
+    lines: {
+      'ready-1': '[proud] Saddled, sworn, and at your service!',
+      'select-1': '[noble] My lance is yours.',
+      'select-2': '[noble] What does the Concord ask?',
+      'select-3': '[wry] Speak. My horse grows restless.',
+      'move-1': '[confident] At the gallop!',
+      'move-2': '[confident] We ride!',
+      'move-3': '[confident] Onward, old friend!',
+      'attack-1': '[shouting] Charge!',
+      'attack-2': '[shouting] Ride them down!',
+      'attack-3': '[shouting] For hearth and honour!',
+      'hold-1': '[resolute] Here I stand, by my oath!',
     },
   },
 };
