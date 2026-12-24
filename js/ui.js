@@ -58,7 +58,7 @@ function buildCmds() {
   if (us.length) {
     const w = us.filter(u => u.d.cls === 'worker'), fight = us.length > w.length; const tm = (t, hint) => () => setMode({ t, hint });
     add({ k: 'M', ic: svg('move'), name: 'Move', desc: 'Go there and ignore enemies.', fn: tm('move', 'Choose where to move') }); add({ k: 'F', ic: svg('attack'), name: 'Attack-move', desc: 'Advance and fight anything met on the way. Click an enemy to focus it.', fn: tm('amove', 'Choose a target or a place to attack') }); add({ k: 'X', ic: svg('stop'), name: 'Stop', fn: () => { G.stop(us); ack(); } });
-    if (fight) { add({ k: 'H', ic: svg('hold'), name: 'Hold ground', desc: 'Stand still and only fight what comes in range.', fn: () => { G.order(us, { t: 'hold' }); ack(); } }); add({ k: 'P', ic: svg('patrol'), name: 'Patrol', desc: 'Walk back and forth, attacking on sight.', fn: tm('patrol', 'Choose the far end of the patrol') }); }
+    if (fight) { add({ k: 'H', ic: svg('hold'), name: 'Hold ground', desc: 'Stand still and only fight what comes in range.', fn: () => { G.order(us, { t: 'hold' }); ack(null, 'hold'); } }); add({ k: 'P', ic: svg('patrol'), name: 'Patrol', desc: 'Walk back and forth, attacking on sight.', fn: tm('patrol', 'Choose the far end of the patrol') }); }
     if (w.length) { add({ k: 'B', ic: svg('build'), name: 'Build', desc: 'Open the building list. Select several workers and they all build it together, faster.', fn: () => { sub = 'build'; } }); add({ k: 'R', ic: svg('repair'), name: 'Repair', desc: 'Restore a damaged structure for a little timber, or join the crew on an unfinished one.', fn: tm('repair', 'Choose a structure to repair') }); add({ k: 'G', ic: svg('gather'), name: 'Gather', desc: 'Work an ore seam, a tree or an aether structure.', fn: tm('gather', 'Choose something to gather') }); if (w.some(u => u.carry)) add({ k: 'C', ic: svg('drop'), name: 'Return cargo', fn: () => { const crew = w.filter(u => u.carry); G.order(crew, { t: 'harvest', ret: true, once: true }); ack(crew); } }); }
     const c = us.filter(u => u.d.spells); if (c.length) for (const s of c[0].d.spells) { const S = SP[s], rd = G.spellReady(c[0], s); add({ k: S.key, ic: svg(s), name: S.name, desc: S.desc + ` Costs ${S.mana} mana.`, miss: rd ? [] : [`research at ${bname('sanctum', p.f)}`], low: !c.some(u => u.mana >= S.mana), fn: () => { if (!rd) return fail(`Research it at the ${bname('sanctum', p.f)} first`); if (!c.some(u => u.mana >= S.mana)) return fail('Not enough mana'); setMode({ t: 'spell', s, hint: S.tgt === 'ally' ? `${S.name}: choose an ally` : `${S.name}: choose an area` }); } }); }
     return L;
@@ -83,8 +83,10 @@ function buildCmds() {
   if (FACTIONS[p.f].units.some(i => U[i].from === b.type)) add({ k: 'Y', ic: svg('rally'), name: 'Rally point', desc: 'New troops gather there. Right-clicking the ground does the same.', fn: () => setMode({ t: 'rally', hint: 'Choose a rally point' }) });
   if (b.q.length) add({ k: 'Escape', kl: 'Esc', ic: svg('cancel'), name: 'Cancel last in queue', desc: 'Full refund.', fn: () => G.cancel(b, b.q.length - 1) }); return L;
 }
+// Workers answer for their own jobs (crew); otherwise the lead unit answers 'move', 'attack' or 'hold'.
 function ack(crew, task) {
   if (crew?.length && crew[0].type === 'tinker') Snd.harvester(task, crew);
+  else if (!crew && task && units()[0]?.type === 'warrior') Snd.warrior(task);
   else Snd.play('ack_' + P().f);
 }
 
@@ -123,7 +125,7 @@ $('info').addEventListener('click', e => { const q = e.target.closest('[data-q]'
 function hud() { const p = P(); for (let i = 0; i < 3; i++) $('r' + i).lastElementChild.textContent = p.res[i]; $('rs').lastElementChild.textContent = p.sup + '/' + p.cap; $('rs').classList.toggle('bad', p.sup >= p.cap); const idle = G.units.filter(u => u.owner === me && u.d.cls === 'worker' && !u.order).length; $('idle').lastElementChild.textContent = idle; $('idle').classList.toggle('none', !idle); const t = G.time | 0; $('clock').textContent = `${t / 60 | 0}:${String(t % 60).padStart(2, '0')}`; renderCard(); renderInfo(); for (const d of [...$('log').children]) if (clock - d.born > 6) d.remove(); else if (clock - d.born > 5) d.style.opacity = 0; View.drawMini($('mini'), cam, W, H, me, ended, pings); }
 
 // ---------- selection
-function setSel(a, quiet) { sel = a; sub = null; if (mode) setMode(null); isig = sig = ''; if (a.length && !quiet && a[0].owner === me) Snd.play('sel_' + P().f); hudT = 0; }
+function setSel(a, quiet) { sel = a; sub = null; if (mode) setMode(null); isig = sig = ''; if (a.length && !quiet && a[0].owner === me) a[0].type === 'warrior' ? Snd.warrior('select') : Snd.play('sel_' + P().f); hudT = 0; }
 function pick(x, y) {
   let b = null, bd = 1e9; for (const u of G.units) { if (u.hidden || !View.seesU(u, me) || u.vx === undefined) continue; const big = ['heavy', 'siege', 'cav', 'air'].includes(u.d.cls), cy = u.vy - (u.type === 'kite' ? 48 : u.d.air ? 36 : big ? 18 : 11), d = Math.hypot(x - u.vx, (y - cy) * .85); if (d < (u.type === 'kite' ? 30 : big ? 25 : 17) && d < bd) { bd = d; b = u; } } if (b) return b;
   for (const b of G.blds) if (!b.covered && View.seesB(b, me) && (b.vis || b.owner === me || b.seen) && x >= b.tx * TILE && x < (b.tx + b.size) * TILE && y >= b.ty * TILE - 12 && y < (b.ty + b.size) * TILE) return b; return null;
@@ -140,8 +142,8 @@ function smart(wx, wy, add) { // right click
   const us = units(), [x, y] = tileAt(wx, wy), i = y * G.n + x, t = pick(wx, wy), tree = G.trees[i] > 0 && View.isExpl(i);
   if (!us.length) { const bs = mine().filter(b => b.done && FACTIONS[P().f].units.some(q => U[q].from === b.type)); for (const b of bs) b.rally = t && t.k === 'b' && t.owner < 0 ? { x: t.tx + 1, y: t.ty + 3, id: t.id } : t && t.type === 'siphon' && t.owner === me ? { x: t.tx + 1, y: t.ty + 3, id: t.id } : tree ? { x, y, tree: i } : { x, y }; if (bs.length) { mark(wx, wy, '255,240,180'); Snd.play('click'); } return; }
   const w = us.filter(u => u.d.cls === 'worker'), rest = us.filter(u => u.d.cls !== 'worker'); const move = a => a.length && G.order(a, { t: 'move', x, y }, add);
-  if (t && t.owner >= 0 && t.owner !== me) { const can = us.filter(u => G.canHit(u, t)), not = us.filter(u => !G.canHit(u, t)); if (can.length) G.order(can, { t: 'attack', id: t.id }, add); if (not.length) G.order(not, { t: 'amove', x, y }, add); mark(t.x, t.y, '255,90,60'); return ack(); }
-  if (t && t.k === 'b' && (t.type === 'mine' || (t.type === 'siphon' && t.owner === me && t.done))) { if (w.length) G.order(w, { t: 'harvest', id: t.id, ret: false }, add); move(rest); mark(t.x, t.y, '255,220,120'); return ack(w, t.type === 'mine' ? 'mine' : null); }
+  if (t && t.owner >= 0 && t.owner !== me) { const can = us.filter(u => G.canHit(u, t)), not = us.filter(u => !G.canHit(u, t)); if (can.length) G.order(can, { t: 'attack', id: t.id }, add); if (not.length) G.order(not, { t: 'amove', x, y }, add); mark(t.x, t.y, '255,90,60'); return ack(null, 'attack'); }
+  if (t && t.k === 'b' && (t.type === 'mine' || (t.type === 'siphon' && t.owner === me && t.done))) { if (w.length) G.order(w, { t: 'harvest', id: t.id, ret: false }, add); move(rest); mark(t.x, t.y, '255,220,120'); return w.length ? ack(w, t.type === 'mine' ? 'mine' : null) : ack(null, 'move'); }
   if (t && t.type === 'vent' && w.length) { fail(`Build an ${bname('siphon', P().f)} on the vent first`); return; }
   if (t && t.k === 'b' && t.owner === me && w.length) {
     const c = w.filter(u => u.carry && t.done && (t.d.drop === 'all' || t.d.drop === RES[u.carry.r]));
@@ -155,7 +157,7 @@ function smart(wx, wy, add) { // right click
     return ack(repair ? r : c, !t.done ? 'build' : null);
   }
   if (tree && w.length) { G.order(w, { t: 'harvest', i }, add); move(rest); mark(wx, wy, '200,255,160'); return ack(w, 'wood'); }
-  move(us); mark(wx, wy, '190,255,150'); ack();
+  move(us); mark(wx, wy, '190,255,150'); ack(null, 'move');
 }
 function placeAt(wx, wy) { const s = B[mode.b].size; if (mode.b === 'siphon') { const v = G.blds.find(v => v.type === 'vent' && !v.covered && Math.abs(v.x - wx) < 60 && Math.abs(v.y - wy) < 60); if (v) return [v.tx, v.ty]; } return [Math.round(wx / TILE - s / 2), Math.round(wy / TILE - s / 2)]; }
 const seenSite = (b, x, y) => { for (let j = 0; j < B[b].size; j++) for (let i = 0; i < B[b].size; i++) if (!G.inb(x + i, y + j) || !View.isExpl((y + j) * G.n + x + i)) return false; return true; };
@@ -166,7 +168,7 @@ function useMode(wx, wy, shift) {
   if (m.t === 'spell') { const S = SP[m.s]; if (S.tgt === 'ally' && (!t || t.owner !== me || t.k !== 'u')) return fail('Choose one of your troops'); const c = us.filter(u => u.d.spells && u.d.spells.includes(m.s) && u.mana >= S.mana && u !== t).sort((a, b) => Math.hypot(a.x - wx, a.y - wy) - Math.hypot(b.x - wx, b.y - wy))[0]; if (!c) { fail('Not enough mana'); return setMode(null); } G.order([c], S.tgt === 'ally' ? { t: 'cast', s: m.s, id: t.id } : { t: 'cast', s: m.s, x, y }); ack(); return done(); }
   if (m.t === 'repair') { if (!t || t.k !== 'b' || t.owner !== me) return fail('Choose one of your structures'); const crew = us.filter(u => u.d.cls === 'worker'); G.order(crew, { t: 'repair', id: t.id }, shift); ack(t.done && t.hp >= t.mhp ? null : crew, !t.done ? 'build' : null); return setMode(null); }
   if (m.t === 'gather') { setMode(null); return smart(wx, wy, shift); }
-  if (m.t === 'amove' && t && t.owner !== me && t.owner >= 0) { G.order(us.filter(u => G.canHit(u, t)), { t: 'attack', id: t.id }, shift); mark(t.x, t.y, '255,90,60'); } else { G.order(us, { t: m.t, x, y }, shift); mark(wx, wy, m.t === 'amove' ? '255,90,60' : '190,255,150'); } ack(); setMode(null);
+  if (m.t === 'amove' && t && t.owner !== me && t.owner >= 0) { G.order(us.filter(u => G.canHit(u, t)), { t: 'attack', id: t.id }, shift); mark(t.x, t.y, '255,90,60'); } else { G.order(us, { t: m.t, x, y }, shift); mark(wx, wy, m.t === 'amove' ? '255,90,60' : '190,255,150'); } ack(null, m.t === 'amove' ? 'attack' : 'move'); setMode(null);
 }
 
 // ---------- pointer
@@ -184,7 +186,7 @@ document.addEventListener('pointerleave', () => { mouse.in = false; }); document
 function zoom(f, x, y) { const [wx, wy] = toW(x, y); cam.z = Math.max(.8, Math.min(2.6, cam.z * f)); cam.x = wx - x / cam.z; cam.y = wy - y / cam.z; clampCam(); }
 cv.addEventListener('wheel', e => { e.preventDefault(); if (G && !paused) zoom(Math.exp(-Math.max(-60, Math.min(60, e.deltaY)) * .004), e.clientX, e.clientY); }, { passive: false });
 let mdrag = false; const mpos = e => { const r = $('mini').getBoundingClientRect(), k = G.n * TILE / r.width; return [(e.clientX - r.left) * k, (e.clientY - r.top) * k]; };
-$('mini').addEventListener('pointerdown', e => { const [x, y] = mpos(e); if (e.button === 2) { if (units().length) { const [tx, ty] = tileAt(x, y); G.order(units(), { t: 'move', x: tx, y: ty }, e.shiftKey); ack(); } return; } if (mode && ['move', 'amove', 'patrol'].includes(mode.t)) { const [tx, ty] = tileAt(x, y); G.order(units(), { t: mode.t, x: tx, y: ty }, e.shiftKey); setMode(null); return ack(); } mdrag = true; $('mini').setPointerCapture(e.pointerId); look(x, y); }); $('mini').addEventListener('pointermove', e => { if (mdrag) look(...mpos(e)); }); $('mini').addEventListener('pointerup', () => { mdrag = false; });
+$('mini').addEventListener('pointerdown', e => { const [x, y] = mpos(e); if (e.button === 2) { if (units().length) { const [tx, ty] = tileAt(x, y); G.order(units(), { t: 'move', x: tx, y: ty }, e.shiftKey); ack(null, 'move'); } return; } if (mode && ['move', 'amove', 'patrol'].includes(mode.t)) { const [tx, ty] = tileAt(x, y); G.order(units(), { t: mode.t, x: tx, y: ty }, e.shiftKey); const task = mode.t === 'amove' ? 'attack' : 'move'; setMode(null); return ack(null, task); } mdrag = true; $('mini').setPointerCapture(e.pointerId); look(x, y); }); $('mini').addEventListener('pointermove', e => { if (mdrag) look(...mpos(e)); }); $('mini').addEventListener('pointerup', () => { mdrag = false; });
 
 // ---------- keyboard
 function nextIdle() { const l = G.units.filter(u => u.owner === me && u.d.cls === 'worker' && !u.order); if (!l.length) return; const i = l.indexOf(sel[0]); const u = l[(i + 1) % l.length]; setSel([u]); look(u.x, u.y); }
@@ -349,7 +351,7 @@ function shaken(dt) { if (!shakeOn() || paused) { shk = 0; return cam; } shk = M
 const SFX = { swing: 'swing', hit: 'hit', chop: 'chop', fell: 'fell', boom: 'boom', splat: 'splat', burst: 'splat', die: 'die', collapse: 'collapse', spell: 'spell', place: 'place' };
 function events() { for (const e of G.events) { const mineE = e.owner === me, i = (e.y / TILE | 0) * G.n + (e.x / TILE | 0), vis = View.isVis(i) || mineE; if (vis) { View.event(e); const [cx, cy] = [cam.x + W / 2 / cam.z, cam.y + H / 2 / cam.z], v = Math.max(0, 1 - Math.hypot(e.x - cx, e.y - cy) / 1000); shake(e, Math.min(1, v * 1.25)); if (SFX[e.type]) Snd.play(SFX[e.type], v); if (e.type === 'shot') Snd.play(e.kind === 'shell' || e.kind === 'bile' ? 'cannon' : e.kind === 'arc' ? 'arc' : 'shot', v); if (e.type === 'drop' && mineE) Snd.play('drop', v); if (e.type === 'income' && mineE) { View.fx.push({ txt: '+' + e.n, x: e.x + 4, y: e.y - 66, t: 0, l: 1.7 }); Snd.play('drop', v * .5); } }
   if (e.type === 'defeat') { say(`${FACTIONS[G.players[e.owner].f].name} ${e.owner === me ? '(you) ' : ''}defeated`); } if (!mineE) continue;
-  if (e.type === 'msg') fail(e.text); if (e.type === 'alarm') { const [x1, y1] = toW(W, H); lastAlert = e; pings.push({ x: e.x, y: e.y, t: 0 }); if (e.x < cam.x || e.y < cam.y || e.x > x1 || e.y > y1) { say(e.b ? 'Your base is under attack' : 'Your forces are under attack', true); Snd.play('alarm'); } } if (e.type === 'built') { say(`${e.name} complete`); Snd.play('built'); } if (e.type === 'ready') Snd.play('ready'); if (e.type === 'research') { say(`${e.name} complete`); Snd.play('research'); } } G.events.length = 0; }
+  if (e.type === 'msg') fail(e.text); if (e.type === 'alarm') { const [x1, y1] = toW(W, H); lastAlert = e; pings.push({ x: e.x, y: e.y, t: 0 }); if (e.x < cam.x || e.y < cam.y || e.x > x1 || e.y > y1) { say(e.b ? 'Your base is under attack' : 'Your forces are under attack', true); Snd.play('alarm'); } } if (e.type === 'built') { say(`${e.name} complete`); Snd.play('built'); } if (e.type === 'ready') { Snd.play('ready'); if (e.unit === 'warrior') Snd.warrior('ready'); } if (e.type === 'research') { say(`${e.name} complete`); Snd.play('research'); } } G.events.length = 0; }
 
 // ---------- main loop
 function frame(now) {

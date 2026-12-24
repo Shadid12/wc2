@@ -1,4 +1,4 @@
-// Wicker Concord has a recorded playlist and Harvester voices. Other sounds are synthesised.
+// Wicker Concord has a recorded playlist, and Harvester and Warrior voices. Other sounds are synthesised.
 const Snd = (() => {
   let ac, out, mus, nb, on = true, musOn = true, last = {}, timer = 0, step = 0, next = 0, faction = null;
   const scale = [0, 1, 3, 5, 7, 8, 10], root = 130.8, R = Math.random;
@@ -6,18 +6,35 @@ const Snd = (() => {
   const wickSongs = ['March_of_the_Wicker_Kin.mp3', 'Where_the_Willow_Bends.mp3'];
   const response = new Audio();
   response.volume = .83;
-  let lastLine = '';
+  // Takes recorded for each moment by scripts/wick-voices.mjs.
+  const warriorLines = { ready: 1, select: 3, move: 3, attack: 3, hold: 1 };
+  let lastLine = '', greeting = false;
+  // One voice at a time, but an order may cut short a unit answering its selection.
+  const busy = () => !response.paused && !greeting;
+  function speak(clip, fallback, greets = false) {
+    greeting = greets;
+    response.src = `assets/voices/${clip}.mp3`;
+    response.play().catch(err => {
+      if (err.name !== 'AbortError' && faction === 'wick') play(fallback);
+    });
+  }
+  function warrior(moment) {
+    if (!on || faction !== 'wick') return;
+    const greets = moment === 'select';
+    if (greets ? !response.paused : busy()) { if (greets) play('sel_wick'); return; }
+    const takes = Array.from({ length: warriorLines[moment] }, (_, i) => `${moment}-${i + 1}`);
+    const fresh = takes.filter(line => line !== lastLine), pool = fresh.length ? fresh : takes;
+    lastLine = pool[Math.floor(R() * pool.length)];
+    speak(`warrior/${lastLine}`, greets ? 'sel_wick' : 'ack_wick', greets);
+  }
   function harvester(task, workers) {
-    if (!on || faction !== 'wick' || !response.paused) return;
+    if (!on || faction !== 'wick' || busy()) return;
     // Prefer the job-specific line, varying repeated orders without a chorus of voices.
     const speaker = workers[Math.floor(R() * workers.length)];
     const replies = ['ready', 'concord'].filter(line => line !== lastLine);
     const line = task && task !== lastLine ? task : replies[Math.floor(R() * replies.length)];
     lastLine = line;
-    response.src = `assets/voices/harvester/${speaker.female ? 'female' : 'male'}-${line}.mp3`;
-    response.play().catch(err => {
-      if (err.name !== 'AbortError' && faction === 'wick') play('ack_wick');
-    });
+    speak(`harvester/${speaker.female ? 'female' : 'male'}-${line}`, 'ack_wick');
   }
   let song = 0;
   wickTrack.volume = .35;
@@ -75,7 +92,7 @@ const Snd = (() => {
   };
   const play = (n, v = 1) => { if (!ac || !on || !F[n] || v < .03) return; const t = ac.currentTime, gap = { hit: .05, shot: .05, chop: .07, die: .06, drop: .1, boom: .06 }[n] || .03; if (t - (last[n] || -1) < gap) return; last[n] = t; F[n](v); };
   return {
-    stopMusic, start, play, harvester,
+    stopMusic, start, play, harvester, warrior,
     get on() { return on; }, set on(v) { on = v; if (!v) response.pause(); },
     get music() { return musOn; },
     set music(v) { musOn = v; syncMusic(); }

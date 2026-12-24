@@ -2,7 +2,7 @@
   "name": "gloamwick",
   "private": true,
   "scripts": {
-    "voices:wick": "node --env-file=.env scripts/harvester-voices.mjs"
+    "voices:wick": "node --env-file=.env scripts/wick-voices.mjs"
   },
   "dependencies": {
     "@elevenlabs/elevenlabs-js": "^2.86.0"
