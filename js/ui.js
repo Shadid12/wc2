@@ -198,7 +198,7 @@ const sheet = h => {
   $('sheet').querySelector('h2').id = 'sheetTitle';
   $('modal').hidden = false;
 }, resume = () => { $('modal').hidden = true; paused = false; };
-const howHtml = `<h2>How to play</h2><p>Destroy every enemy structure. Keep workers on ore and timber, add a ${bname('farm', 'wick')} or ${bname('farm', 'gloam')} whenever supply runs short, and scout early.</p><p>A steady opening: train workers without a pause, then farm, barracks, mill, smithy. Build on the aether vent near your base before raising your hall. Upgraded halls unlock cavalry, casters, siege, flyers and heavies.</p><p>In a fight: melee in front, ranged behind, cavalry onto archers and engines, siege against towers and clumps. Only ranged troops, casters, flyers and towers can hit flyers.</p><div class="keys">${KEYS.map(k => `<div><span>${k[0]}</span><b>${k[1]}</b></div>`).join('')}</div>`;
+const howHtml = `<h2>How to play</h2><p>Destroy every enemy structure. Keep workers on ore and timber, add a ${bname('farm', 'wick')} or ${bname('farm', 'gloam')} whenever supply runs short, and scout early.</p><p>A steady opening: train workers without a pause, then farm, barracks, mill, smithy. Build on the aether vent near your base before raising your hall. Upgraded halls unlock cavalry, casters, siege, flyers and heavies.</p><p>In a fight: melee in front, ranged behind, cavalry onto archers and engines, siege against towers and clumps. Only ranged troops, casters, flyers, towers and town halls can hit flyers.</p><div class="keys">${KEYS.map(k => `<div><span>${k[0]}</span><b>${k[1]}</b></div>`).join('')}</div>`;
 function menuModal() { paused = true; sheet(`<h2>Paused</h2><div class="row"><button class="big" id="mR">Resume</button><button id="mH">How to play</button><button id="mS">Sound: ${Snd.on ? 'on' : 'off'}</button><button id="mM">Music: ${Snd.music ? 'on' : 'off'}</button><button id="mK">Screen shake: ${shakeOn() ? 'on' : 'off'}</button><button data-fs>Full screen</button><button id="mN">Restart map</button><button id="mQ">Leave battle</button></div>`); fsLabel(); $('mK').onclick = () => { cfg.shake = !shakeOn(); save(); menuModal(); }; $('mR').onclick = resume; $('mH').onclick = () => { sheet(howHtml + '<div class="row"><button class="big" id="hB">Back</button></div>'); $('hB').onclick = menuModal; }; $('mS').onclick = () => { Snd.on = !Snd.on; cfg.snd = Snd.on; save(); menuModal(); }; $('mM').onclick = () => { Snd.music = !Snd.music; cfg.mus = Snd.music; save(); menuModal(); }; $('mN').onclick = () => begin(last); $('mQ').onclick = quit; }
 let sheetOrigin;
 function closeMenuSheet() {
@@ -241,7 +241,7 @@ const LORE_CAST = {
 };
 function openLore(origin, tab = cfg.f || 'wick') {
   const tpl = { wick: 'wickTale', gloam: 'gloamTale', marsh: 'marshTale' };
-  const tabs = [['wick', 'lamp', 'Wick Concord'], ['gloam', 'tree', 'Gloamroot'], ['marsh', 'eye', 'The Three Fens']];
+  const tabs = [['wick', 'lamp', 'Wicker Concord'], ['gloam', 'tree', 'Gloamroot'], ['marsh', 'eye', 'The Three Fens']];
   menuSheet(origin, `<h2 tabindex="-1">Chronicles of Lowmarsh</h2>
     <div class="loreTabs" role="tablist" aria-label="Lore chapters">
       ${tabs.map(([k, ic, label]) => `<button type="button" role="tab" data-ltab="${k}" aria-selected="${k === tab}"><svg aria-hidden="true"><use href="#${ic}"/></svg>${label}</button>`).join('')}
@@ -265,8 +265,8 @@ $('lore').onclick = () => openLore($('lore'), cfg.f);
 $('wickLore').onclick = () => openLore($('wickLore'), cfg.f);
 $('how').onclick = () => menuSheet($('how'), howHtml);
 $('credits').onclick = () => menuSheet($('credits'), `<h2>Credits</h2>
-  <p><strong>Menu tableau</strong><br><em>Twilight on the Spillway</em> — live Lowmarsh painting and raytraced sculptures of the Wick Concord and the Gloamroot.</p>
-  <p><strong>Wick Concord music</strong><br>March of the Wicker Kin<br>Where the Willow Bends</p>
+  <p><strong>Menu tableau</strong><br><em>Twilight on the Spillway</em> — live Lowmarsh painting and raytraced sculptures of the Wicker Concord and the Gloamroot.</p>
+  <p><strong>Wicker Concord music</strong><br>March of the Wicker Kin<br>Where the Willow Bends</p>
   <p><strong>Typography</strong><br>Grenze Gotisch &amp; Grenze by Omnibus-Type, SIL Open Font License.</p>`);
 function finishGame(win) { ended = true; paused = true; Snd.play(win ? 'win' : 'lose'); const t = G.time | 0; sheet(`<h2>${win ? 'Victory' : 'Defeat'}</h2><p>${win ? 'The last enemy structure has fallen' : 'Your last structure has fallen'} after ${t / 60 | 0} min ${t % 60} s.</p><table><tr><th>Side</th><th>Trained</th><th>Killed</th><th>Lost</th><th>Razed</th><th>Gathered</th></tr>${G.players.map((p, i) => `<tr><td><i class="gem" style="background:${TEAM_COLORS[p.color][0]}"></i> ${FACTIONS[p.f].name}${i === me ? ' (you)' : ''}</td><td>${p.stat.made}</td><td>${p.stat.kills}</td><td>${p.stat.lost}</td><td>${p.stat.razed}</td><td>${p.stat.got.reduce((a, b) => a + b)}</td></tr>`).join('')}</table><div class="row"><button class="big" id="eN">New battle</button><button id="eR">Play this map again</button><button id="eL">Look around</button></div>`); $('eN').onclick = quit; $('eR').onclick = () => begin(last); $('eL').onclick = () => { $('modal').hidden = true; paused = false; say('The fog is lifted. Use Menu to leave.'); }; }
 

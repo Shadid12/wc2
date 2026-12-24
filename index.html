@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Gloamwick</title>
-<meta name="claude:search" content="Gloamwick is a single-player real-time strategy game in the classic 1990s style. Lead the marshfolk and Wicker Kin of the Wick Concord or the fungal Gloamroot, gather ore, timber and aether, build a base, train an army and destroy up to three computer opponents. Pre-rendered look, fog of war, minimap, hotkeys.">
+<meta name="claude:search" content="Gloamwick is a single-player real-time strategy game in the classic 1990s style. Lead the marshfolk and Wicker Kin of the Wicker Concord or the fungal Gloamroot, gather ore, timber and aether, build a base, train an army and destroy up to three computer opponents. Pre-rendered look, fog of war, minimap, hotkeys.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grenze+Gotisch:wght@500;700;800&family=Grenze:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap">
 <link rel="stylesheet" href="style.css">
@@ -71,7 +71,7 @@
   <div id="home">
     <header class="wordmark">
       <svg class="herald" viewBox="0 0 260 118" aria-hidden="true">
-        <!-- Left bough: woven green-gold willow shoots & marsh reeds of the Wick Concord -->
+        <!-- Left bough: woven green-gold willow shoots & marsh reeds of the Wicker Concord -->
         <g fill="none" stroke="url(#willowG)" stroke-linecap="round">
           <path stroke-width="3" d="M126 102C88 98 54 78 38 38"/>
           <path stroke-width="2.1" d="M114 96C82 86 60 64 52 24"/>
@@ -131,7 +131,7 @@
       <label>Your colour<select id="oC"><option value="0">Blue</option><option value="1">Red</option><option value="2">Gold</option><option value="3">Violet</option></select></label>
     </div>
     <div class="go">
-      <button id="wickLore" type="button" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#book"/></svg><span>Wick Concord lore</span></button>
+      <button id="wickLore" type="button" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#book"/></svg><span>Wicker Concord lore</span></button>
       <button id="back" type="button">Back</button><button id="play" class="primary" type="submit">Start battle</button>
     </div>
   </form>
@@ -149,7 +149,7 @@
 
 <template id="wickTale">
   <article class="tale">
-    <div class="sectionTitle">Wick Concord</div>
+    <div class="sectionTitle">Wicker Concord</div>
     <h2 tabindex="-1">The Second Wick</h2>
     <p>In Lowmarsh it used to take two people to bring a grievance before the Lamphouse. One to speak and one to swear the first was telling the truth. Married folk thought this a splendid arrangement.</p>
     <p>Nell sold smoked eels. She lived alone, and every spring the river came in at her front door and went out through the smokehouse. For six years she’d been trying to get the village to raise the bank.</p>
@@ -162,7 +162,7 @@
     <p>That summer the baker sent the sisters a loaf every Friday. His wife, who had three sisters of her own, used to linger at the gate to hear Nell and Bess laughing in the kitchen.</p>
     <p>By autumn half the parish wanted a wicker relation and the other half wanted a law against them. Several households wanted both.</p>
     <p>The trouble came when the miller tried to sell his wicker son along with the mill. Bess rang the Lamphouse bell. From every village along the spillway came the Wicker Kin, each carrying a lamp with a single wick. They sat down across the mill door. They stayed through haying. They stayed through harvest.</p>
-    <p>When the grain carts backed up as far as the chapel, the villages signed the Wick Concord. One lamp, one voice, whether born or woven. No one could be bought or sold. The miller’s son went off to sea.</p>
+    <p>When the grain carts backed up as far as the chapel, the villages signed the Wicker Concord. One lamp, one voice, whether born or woven. No one could be bought or sold. The miller’s son went off to sea.</p>
     <p>There’s an old riddle children still tell in Lowmarsh. How do you tell a Clockhound from a wicker dog in the dark? <em>Whistle. The brass one comes.</em></p>
     <h3 class="sectionTitle">The willow beds</h3>
     <p>Every winter the Harvesters cut the willows down to stumps. The straight rods that spring up in their place are supple enough for a Lampmender to weave a new finger onto a wounded hand. The finest patch in each village is set aside for families hoping for a child.</p>
@@ -194,7 +194,7 @@
     <div class="sectionTitle">The Contested Fens</div>
     <h3>Three Lands, Three Lifebloods</h3>
     <p>Every skirmish in Gloamwick turns on three gifts drawn from the mire: <strong>Ore</strong> pried from warm amber-veined seams, <strong>Timber</strong> harvested from marsh groves, and shimmering turquoise <strong>Aether</strong> breathed up from fissures in the deep bog.</p>
-    <p>The Wick Concord caps those fissures with brass Aether Pumps, bottling the vapour to light split wicks, mend woven limbs and loft Storm Kites into the thunderheads. The Gloamroot grows living Aether Gills over the same vents, drinking the mist straight into Mire Shrines and Moth Cocoons.</p>
+    <p>The Wicker Concord caps those fissures with brass Aether Pumps, bottling the vapour to light split wicks, mend woven limbs and loft Storm Kites into the thunderheads. The Gloamroot grows living Aether Gills over the same vents, drinking the mist straight into Mire Shrines and Moth Cocoons.</p>
     <h3 class="sectionTitle">Lowmarsh, Rustwood &amp; Frostfen</h3>
     <p><strong>Lowmarsh</strong> — Dikes, spillways and pollarded willow beds veiled in evening reed-smoke, where brass Lamphouses shine across black water toward the first glowing mushroom rings.</p>
     <p><strong>Rustwood</strong> — Copper-leafed autumn groves where iron seams stain the creeks gold and ancient Elderstumps drowse among fallen boles.</p>
@@ -215,6 +215,7 @@
 <script src="js/thumper.js"></script>
 <script src="js/knight.js"></script>
 <script src="js/wickmill.js"></script>
+<script src="js/wickfoundry.js"></script>
 <script src="js/wicktown.js"></script>
 <script src="js/fire.js"></script>
 <script src="js/view.js"></script>

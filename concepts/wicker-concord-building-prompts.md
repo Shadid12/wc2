@@ -1,6 +1,6 @@
 # Wicker Concord — building concept art prompts
 
-The game calls this civilization **Wick Concord** (`wick`). These 12 prompts cover its 10 buildable structures, with a separate painting for each of the three town hall tiers. The Ore Seam and bare Aether Vent are neutral map features, so only the Concord's working pump appears here.
+The game calls this civilization **Wicker Concord** (`wick`). These 12 prompts cover its 10 buildable structures, with a separate painting for each of the three town hall tiers. The Ore Seam and bare Aether Vent are neutral map features, so only the Concord's working pump appears here.
 
 ## How to use these prompts
 
@@ -18,7 +18,7 @@ The game calls this civilization **Wick Concord** (`wick`). These 12 prompts cov
 `hall` · Tier 1 · 4 × 4 · Trains Harvesters and receives ore, timber and aether.
 
 ```text
-Paint the Lamphouse, the first town hall of the Wick Concord, a coastal marsh community where basket makers build on the scale of architects. Make the first impression a broad, sheltering roof with a single small lamp glowing above it. This is the village's busiest doorstep.
+Paint the Lamphouse, the first town hall of the Wicker Concord, a coastal marsh community where basket makers build on the scale of architects. Make the first impression a broad, sheltering roof with a single small lamp glowing above it. This is the village's busiest doorstep.
 
 Place a longhouse on the left half of a roughly square dry-stone enclosure. Turn its front gable toward the lower left so we see the long right wall. Broad worn steps lead to a carved door between two amber lanterns. Above the gray fieldstone ground floor, build an open oak gallery with arched braces, diamond-pattern willow railings and thick posts wrapped in diagonal plaits. Fill the gable triangle with a wooden sun wheel. Finish the deep, shaggy reed thatch with crossed ridge pegs, a pair of upturned horn tips and one small eyebrow window.
 
@@ -32,7 +32,7 @@ Single 16:9 fantasy strategy-game concept painting, elevated front three-quarter
 `hall` · Tier 2 · 4 × 4 · Adds a side wing, a taller lantern chamber and a maypole.
 
 ```text
-Paint Beacon Hall, the second stage of the Wick Concord's coastal town hall. Show a village that has prospered enough to build a new wing and hold a festival in its working courtyard. If an earlier hall image is supplied, keep its camera, daylight, foundations, front door and boundary wall exactly in place.
+Paint Beacon Hall, the second stage of the Wicker Concord's coastal town hall. Show a village that has prospered enough to build a new wing and hold a festival in its working courtyard. If an earlier hall image is supplied, keep its camera, daylight, foundations, front door and boundary wall exactly in place.
 
 Anchor the left side with the old longhouse: gray stone below an open oak gallery, braided willow columns, a great wheel of wooden sun rays in the front gable, horned ridge ends and thick, moss-flecked thatch. The front steps face the lower left. At the back, extend a lower wing to the right, turning the building into an L around the yard. Give the extension pale lime plaster between dark crossed timbers, two amber leaded windows and a lighter straw roof whose fresh cut ends show its age.
 
@@ -46,7 +46,7 @@ One complete 16:9 architectural concept painting, elevated three-quarter view, a
 `hall` · Tier 3 · 4 × 4 · Final hall with an open belfry, beehive shed and wicker guardian.
 
 ```text
-Paint the Grand Pharos, the completed town hall of the Wick Concord. Make it look as though three generations of willow workers have added to the same beloved village building. The eye should travel from the great wheel on the left gable up to a high, sun-crowned belfry, then down the ribbons into a cobbled courtyard.
+Paint the Grand Pharos, the completed town hall of the Wicker Concord. Make it look as though three generations of willow workers have added to the same beloved village building. The eye should travel from the great wheel on the left gable up to a high, sun-crowned belfry, then down the ribbons into a cobbled courtyard.
 
 Preserve the original plan: broad steps at lower left, a long gray-stone hall under deep honey-brown thatch, an upper arcade of braided posts and lattice balustrades, a half-timbered wing returning across the rear right, and a low dry-stone wall around the same square plot. Keep the round wicker tower tucked into the inside corner. Above its amber lantern chamber add a second flared wicker eave, then a tall open stage with a suspended bronze bell clearly silhouetted between six slender supports. Crown it with an open helix of bent willow rods, a gilded sun wheel and three streaming ribbons. Leave clear sky around the finial.
 
@@ -60,7 +60,7 @@ Single 16:9 hand-painted fantasy RTS concept, elevated front three-quarter view 
 `farm` · 2 × 2 · Provides eight additional supply.
 
 ```text
-Illustrate a Wick Concord Granary, a tiny communal food store on a windy marshland coast. Give it the unmistakable silhouette of an enormous lidded grain basket beside a much smaller rectangular packing shed. It should feel like the smallest, most frequently repeated building in a fantasy strategy-game settlement.
+Illustrate a Wicker Concord Granary, a tiny communal food store on a windy marshland coast. Give it the unmistakable silhouette of an enormous lidded grain basket beside a much smaller rectangular packing shed. It should feel like the smallest, most frequently repeated building in a fantasy strategy-game settlement.
 
 At the rear left, raise a squat cylindrical bin on short stone piers with broad flat caps to keep the contents dry. Show daylight beneath the slatted floor. Its pale limewashed drum is bound with thick horizontal belts of golden willow, interrupted by upright oak ribs. Wrap a hammered brass band below a steep conical cap of reed thatch. Finish the cap with a tight sheaf knot and two short red cloth ties. Put a square loading hatch above a removable ladder. A little carved sun wheel serves as the hatch latch.
 
@@ -74,7 +74,7 @@ One 16:9 architectural concept illustration, slightly elevated front three-quart
 `barracks` · 3 × 3 · Trains Warriors, Swordsmen, Crossbowmen, Clockhounds, Thumpers and Kilnwalkers.
 
 ```text
-Paint the Muster Yard, the Wick Concord's barracks and military training ground on a grassy coastal headland. Compose three strong shapes: a ram-crested longhouse on the left, a square bell tower on the right, and a broad oval of pale beaten earth between the viewer and the buildings. The open training ground should occupy almost half the enclosure.
+Paint the Muster Yard, the Wicker Concord's barracks and military training ground on a grassy coastal headland. Compose three strong shapes: a ram-crested longhouse on the left, a square bell tower on the right, and a broad oval of pale beaten earth between the viewer and the buildings. The open training ground should occupy almost half the enclosure.
 
 Give the hall a fieldstone base, cream plaster behind dark oak braces, diamond-woven willow panels and a high reed roof held down by rows of crossed sticks. Carve a ram's head with curling horns at the gable peak above a radial wooden sun emblem. Set heavy double doors in a stone arch. Join the hall to a square wattle watchtower with a timber balcony, conical thatch canopy and visible brass muster bell. Hang weathered red and deep green swallowtail banners with simple gold sun motifs. Curve a chest-high wattle fence around the yard, with pointed stakes and a wide gate at the near left.
 
@@ -88,7 +88,7 @@ Single 16:9 strategy-game concept painting, elevated three-quarter camera showin
 `mill` · 3 × 3 · Receives timber, unlocks ranged troops and towers, and researches Keen Points and Long Lenses.
 
 ```text
-Paint a Wick Concord Sawmill where coastal carpenters turn crooked marsh timber into straight boards and crossbow stocks. Make the operation understandable from across the yard: a stack of round log ends at lower left, a long bright cutting table across the front, and neat pale planks emerging at the right. A huge wooden drive wheel dominates the exposed right wall.
+Paint a Wicker Concord Sawmill where coastal carpenters turn crooked marsh timber into straight boards and crossbow stocks. Make the operation understandable from across the yard: a stack of round log ends at lower left, a long bright cutting table across the front, and neat pale planks emerging at the right. A huge wooden drive wheel dominates the exposed right wall.
 
 Build a low, open-fronted oak workshop on rough gray stone footings. Give it a steep thatched roof with a deeply overhanging gable, forked ridge pegs, willow lashings around the heavy braces and roll-up wicker shutters tied under the eaves. Show the side wheel nearly as tall as the wall, with thick timber spokes, replaceable hardwood teeth and a dull brass hub. Run a broad leather drive belt from its axle to the smaller pulley beneath the saw bench. A single toothed steel blade rises through the bench beside a clamped, half-sawn log.
 
@@ -102,7 +102,7 @@ One wide 16:9 fantasy RTS concept illustration. Elevated view from the front rig
 `smithy` · 3 × 3 · Improves weapons and armor and enables advanced troops and engines.
 
 ```text
-Design the Foundry of the Wick Concord, a village armorer's workshop substantial enough to forge the plates of a walking furnace. Establish its silhouette with a low, broad slate roof, a tall tapering red-brick chimney on the rear left, and a single brilliant orange furnace arch facing the viewer. Most of the mass sits close to the ground.
+Design the Foundry of the Wicker Concord, a village armorer's workshop substantial enough to forge the plates of a walking furnace. Establish its silhouette with a low, broad slate roof, a tall tapering red-brick chimney on the rear left, and a single brilliant orange furnace arch facing the viewer. Most of the mass sits close to the ground.
 
 Build the hot workshop from uneven gray stone blocks with heavy iron lintels and a stepped, hipped roof of blue-black slate. Finish the chimney with two iron hoops, a spark screen and a thin sideways trail of brown-gray smoke. Carry the village's basket craft into the masonry: a band of alternating diagonal bricks below the eaves, braided iron handles and a small brass sun stamped into the keystone. Keep actual wicker panniers and reed screens in a separate cool storage bay, away from the forge.
 
@@ -116,7 +116,7 @@ Single 16:9 elevated three-quarter fantasy strategy-game painting. Include the w
 `tower` · 2 × 2 · Long-range lookout and defense against ground and airborne enemies.
 
 ```text
-Paint a solitary Wick Concord Bolt Tower guarding a raised stone causeway through coastal reeds. Make its purpose unmistakable even at thumbnail size: a narrow stone shaft, a flared circular fighting deck, and the wide, dark crescent of a mounted crossbow outlined against pale sky. Give the building a very small footprint and a tall, balanced profile.
+Paint a solitary Wicker Concord Bolt Tower guarding a raised stone causeway through coastal reeds. Make its purpose unmistakable even at thumbnail size: a narrow stone shaft, a flared circular fighting deck, and the wide, dark crescent of a mounted crossbow outlined against pale sky. Give the building a very small footprint and a tall, balanced profile.
 
 Start with a broad, stepped footing of salt-stained fieldstone. Taper the cylindrical shaft gently upward. Add one iron-strapped oak door, a narrow lamp-lit slit halfway up and projecting oak brackets carrying the top deck. Wrap the lower rim of the deck in tightly woven willow hurdles edged with a strip of faded red cloth. Five slender posts support a high conical thatch cap. Keep the space between railing and roof generous enough for the weapon to tilt upward.
 
@@ -130,7 +130,7 @@ One landscape 16:9 hand-painted RTS concept, elevated just enough to see the dec
 `siphon` · 3 × 3 · Built directly over an Aether Vent and operated by Harvesters.
 
 ```text
-Paint a working Aether Pump built by the Wick Concord over a natural vent in a coastal marsh. The central image is a suspended brass cylinder held over a turquoise spring by four inward-leaning legs. Leave open air between the legs so the viewer can follow the path of the luminous resource from the exposed rock to a worker's collection vessel.
+Paint a working Aether Pump built by the Wicker Concord over a natural vent in a coastal marsh. The central image is a suspended brass cylinder held over a turquoise spring by four inward-leaning legs. Leave open air between the legs so the viewer can follow the path of the luminous resource from the exposed rock to a worker's collection vessel.
 
 Show a broken ring of dark wet stones around a shallow pool of pale turquoise aether. A few translucent mineral points emerge along the inner edge. Build a circular masonry curb around the vent and seat four heavy oak struts in bronze shoes on its rim. Bind each joint with braided willow and broad brass collars. The struts meet over a barrel-shaped beaten-brass pump with two red enamel bands, a domed lid and a slim piston rod capped by a sea-green glass bulb. A vertical intake descends into the brightest part of the pool.
 
@@ -144,7 +144,7 @@ Single 16:9 fantasy strategy-game concept painting, elevated three-quarter view 
 `stable` · 3 × 3 · Tier 2 · Trains Mounted Knights on barded warhorses.
 
 ```text
-Paint the Knight Stables of the Wick Concord on a pasture above a misty sea inlet. Give the building a long, low roof with three dark stall openings in a row. In front, a heavy bay warhorse in partial gilded barding stands in profile against pale trampled earth. Its size establishes why the doors and gates are so broad.
+Paint the Knight Stables of the Wicker Concord on a pasture above a misty sea inlet. Give the building a long, low roof with three dark stall openings in a row. In front, a heavy bay warhorse in partial gilded barding stands in profile against pale trampled earth. Its size establishes why the doors and gates are so broad.
 
 Run a single oak stable block along the back of a compact square paddock. Rest the posts on a knee-high stone base. Fill the walls with lime plaster and fine willow lattice vents. Deep reed thatch sweeps forward to shelter the stall fronts, with crossed ridge rods and two carved horse heads facing away from each other at the gable peak. Make three cream half-doors with dark iron hinges, one swung fully open. Hang bridles and a quilted red saddlecloth from pegs in the shade. Place a green pennant with a small gold sun above the far corner.
 
@@ -158,7 +158,7 @@ One 16:9 fantasy RTS concept painting from a slightly elevated front three-quart
 `sanctum` · 3 × 3 · Tier 2 · Trains Lampmenders and researches Aegis and Sunflare.
 
 ```text
-Paint the Lens Chapel, a quiet circular school and healing house where Wick Concord Lampmenders tend flesh and living willow alike. Give the skyline one clear symbol: a large upright disc of warm optical glass in a brass cradle above a low rounded dome. Turn the lens slightly toward the viewer so its thickness, curved rim and distorted reflection of the coast are visible.
+Paint the Lens Chapel, a quiet circular school and healing house where Wicker Concord Lampmenders tend flesh and living willow alike. Give the skyline one clear symbol: a large upright disc of warm optical glass in a brass cradle above a low rounded dome. Turn the lens slightly toward the viewer so its thickness, curved rim and distorted reflection of the coast are visible.
 
 Build the chapel on a stepped round platform of light gray stone. Eight slender pale columns form a shaded walk around a cream-plastered inner drum. Bind the capitals in close willow plaits and join them with delicate bent-wood arches. Set a narrow carved oak entrance between two tall amber windows. Cover the shallow dome in overlapping weathered green shingles divided by warm brass ribs. At the crown, a short pivoting mount grips the great convex lens on opposite sides. Leave open sky around the glass.
 
@@ -172,7 +172,7 @@ Single landscape 16:9 strategy-game architectural painting, elevated front three
 `aviary` · 3 × 3 · Tier 3 · Builds and launches Storm Kites, airborne lightning rigs.
 
 ```text
-Illustrate the Kite Loft, the Wick Concord's cliffside workshop for launching Storm Kites. Build the composition around two separated silhouettes: a tall square loft with an open launch balcony on the left, and a single angular fabric kite secured to a handling mast on the right. The air between them should make the launch direction obvious.
+Illustrate the Kite Loft, the Wicker Concord's cliffside workshop for launching Storm Kites. Build the composition around two separated silhouettes: a tall square loft with an open launch balcony on the left, and a single angular fabric kite secured to a handling mast on the right. The air between them should make the launch direction obvious.
 
 Give the loft a heavy gray fieldstone lower story with two small amber windows. Above it build a lighter oak frame with woven willow windbreaks and a steep, tightly lashed thatch roof. Open the upper gable into a wide dark rigging bay. Extend a timber launch deck straight out from the opening on two tall posts and diagonal braces. Put a hand winch and a drum of braided line along one edge, leaving the end of the deck clear. A small rigger braces against the wind while paying out a line.
 

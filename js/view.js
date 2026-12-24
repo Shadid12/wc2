@@ -79,7 +79,10 @@ const View = (() => {
   // Fires and lamps are out while a building is only remembered through the fog
   function townLife(c, type, x, y, tier, color, time, lit, busy = false, seed = 0) {
     const W = WickTown[type]; for (const p of W.parts(tier)) { const s = partSprite(p, tier, color, lit && (busy || !p.busy) ? Math.floor(time * p.fps) % p.n : 0); c.drawImage(s.c, x + s.x, y + s.y, s.w, s.h); }
-    if (!lit) return; W.FIRES.forEach(([fx, fy, h = 10], i) => Fire.hearth(c, x + fx, y + fy - .5, h, i * 7 + 3 + seed)); W.LANTERNS.forEach(([lx, ly, lz], i) => Fire.lamp(c, x + lx, y + ly - lz * .75, 13, .5, i * 5 + 1 + seed));
+    if (!lit) return;
+    if (W.effects) W.effects(c, x, y, time);
+    W.FIRES.forEach(([fx, fy, h = 10, boost = 0], i) => Fire.hearth(c, x + fx, y + fy - .5, h + (busy ? boost : 0), i * 7 + 3 + seed));
+    W.LANTERNS.forEach(([lx, ly, lz], i) => Fire.lamp(c, x + lx, y + ly - lz * .75, 13, .5, i * 5 + 1 + seed));
     // Fire.over projects each particle's world height when drawing it.
     for (const [sx, sy, sz] of W.SMOKE || []) Fire.chimney(x + sx, y + sy, sz);
   }
@@ -115,7 +118,7 @@ const View = (() => {
     const must = Fire.prep(), later = []; const seen = new Set();
     for (const p of g.players) { const key = p.f + p.color; if (seen.has(key)) continue; seen.add(key); const F = FACTIONS[p.f]; for (const b of Object.keys(BM[p.f])) must.push(() => bldSprite(b, p.f, p.color)); if (p.f === 'wick') later.push(() => bldSprite('farm', p.f, p.color, 2)); later.push(() => bldSprite('hall', p.f, p.color, 2), () => bldSprite('hall', p.f, p.color, 3));
       if (p.f === 'wick') for (const t of [1, 2, 3]) for (const q of WickHall.parts(t)) for (let i = 0; i < q.n; i++) (t === 1 ? must : later).push(() => partSprite(q, t, p.color, i));
-      if (p.f === 'wick') for (const w of ['farm', 'barracks', 'mill']) for (const q of WickTown[w].parts(2)) for (let i = 0; i < q.n; i++) later.push(() => partSprite(q, 1, p.color, i));
+      if (p.f === 'wick') for (const w of ['farm', 'barracks', 'mill', 'smithy']) for (const q of WickTown[w].parts(2)) for (let i = 0; i < q.n; i++) later.push(() => partSprite(q, 1, p.color, i));
       for (const s of [2, 3, 4]) must.push(() => bldSprite(F.grows ? 'sprout' : 'site', p.f, p.color, s));
       F.units.concat(p.f === 'gloam' ? ['thrall'] : []).forEach((id, i) => {
         const d = U[id], Fw = d.moves ? wfOf(id) : WF, walk = Array.from({ length: d.moves ? Fw.w : d.tools ? strides : 6 }, (_, n) => 'w' + b36(n));

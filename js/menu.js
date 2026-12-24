@@ -1,5 +1,5 @@
 // Living dark-folklore fantasy key art for the Gloamwick title screen.
-// Paints Lowmarsh at twilight — the Wick Concord's Grand Pharos and Wicker Kin on one bank,
+// Paints Lowmarsh at twilight — the Wicker Concord's Grand Pharos and Wicker Kin on one bank,
 // the fungal Gloamroot and Worldroot across the spillway, and an Aether Vent shimmering
 // between the pollarded willow beds — then animates lantern fire, drifting spores and ripples.
 const MenuArt = (() => {

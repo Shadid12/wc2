@@ -1,4 +1,4 @@
-// The Wick Concord town hall: a thatched longhouse with a wicker bell tower, its yard and dry-stone wall.
+// The Wicker Concord town hall: a thatched longhouse with a wicker bell tower, its yard and dry-stone wall.
 // Tier 2 adds the side wing and the maypole; tier 3 the belfry, the beehive shed and the wicker man.
 // Moving pieces are separate small models (parts) so that they can be drawn over the still building.
 // x = right, y = toward the viewer, z = up.

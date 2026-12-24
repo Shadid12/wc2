@@ -1,4 +1,4 @@
-// Wick Concord has a recorded playlist and Harvester voices. Other sounds are synthesised.
+// Wicker Concord has a recorded playlist and Harvester voices. Other sounds are synthesised.
 const Snd = (() => {
   let ac, out, mus, nb, on = true, musOn = true, last = {}, timer = 0, step = 0, next = 0, faction = null;
   const scale = [0, 1, 3, 5, 7, 8, 10], root = 130.8, R = Math.random;
@@ -37,7 +37,7 @@ const Snd = (() => {
     if (musOn && faction === 'wick') {
       if (wickTrack.getAttribute('src') !== wickSongs[song]) wickTrack.src = wickSongs[song];
       if (wickTrack.paused) wickTrack.play().catch(err => {
-        if (err.name !== 'AbortError') console.warn('Wick Concord music unavailable', err);
+        if (err.name !== 'AbortError') console.warn('Wicker Concord music unavailable', err);
       });
     } else {
       wickTrack.pause();
