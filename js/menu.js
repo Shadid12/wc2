@@ -632,7 +632,7 @@ const MenuArt = (() => {
         if (typeof Fire !== 'undefined' && Fire.sheet) flameSheet = Fire.sheet(0);
       },
       () => {
-        kiteSprite = sculpt(m => M.kite(m, { w: 0, a: -1, t: .2 }), { yaw: .35, box: [-38, -28, 28, 6], scale: 1.32, team: CONCORD_TEAM });
+        kiteSprite = sculpt(m => M.kite(m, { act: 'walk', t: .2 }), { yaw: .57, box: [-49, -44, 35, 8], scale: 1.32, team: CONCORD_TEAM });
         moths = [0, .16, .33, .5, .66, .83].map(t =>
           sculpt(m => M.moth(m, { w: 0, a: -1, t }), { yaw: 2.55, box: [-30, -34, 30, 4], scale: 1.42, team: GLOAM_TEAM })
         );

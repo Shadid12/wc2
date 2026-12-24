@@ -125,10 +125,13 @@ function hud() { const p = P(); for (let i = 0; i < 3; i++) $('r' + i).lastEleme
 // ---------- selection
 function setSel(a, quiet) { sel = a; sub = null; if (mode) setMode(null); isig = sig = ''; if (a.length && !quiet && a[0].owner === me) Snd.play('sel_' + P().f); hudT = 0; }
 function pick(x, y) {
-  let b = null, bd = 1e9; for (const u of G.units) { if (u.hidden || !View.seesU(u, me) || u.vx === undefined) continue; const big = ['heavy', 'siege', 'cav', 'air'].includes(u.d.cls), cy = u.vy - (u.d.air ? 36 : big ? 18 : 11), d = Math.hypot(x - u.vx, (y - cy) * .85); if (d < (big ? 25 : 17) && d < bd) { bd = d; b = u; } } if (b) return b;
+  let b = null, bd = 1e9; for (const u of G.units) { if (u.hidden || !View.seesU(u, me) || u.vx === undefined) continue; const big = ['heavy', 'siege', 'cav', 'air'].includes(u.d.cls), cy = u.vy - (u.type === 'kite' ? 48 : u.d.air ? 36 : big ? 18 : 11), d = Math.hypot(x - u.vx, (y - cy) * .85); if (d < (u.type === 'kite' ? 30 : big ? 25 : 17) && d < bd) { bd = d; b = u; } } if (b) return b;
   for (const b of G.blds) if (!b.covered && View.seesB(b, me) && (b.vis || b.owner === me || b.seen) && x >= b.tx * TILE && x < (b.tx + b.size) * TILE && y >= b.ty * TILE - 12 && y < (b.ty + b.size) * TILE) return b; return null;
 }
-function box(a, b, c, d, add) { const x0 = Math.min(a, c), x1 = Math.max(a, c), y0 = Math.min(b, d), y1 = Math.max(b, d); let us = G.units.filter(u => u.owner === me && !u.hidden && u.vx >= x0 - 8 && u.vx <= x1 + 8 && u.vy - (u.d.air ? 34 : 9) >= y0 - 9 && u.vy - (u.d.air ? 34 : 9) <= y1 + 9); const army = us.filter(u => u.d.cls !== 'worker'); if (army.length && us.length > army.length) us = army; if (!us.length) { const bs = G.blds.filter(q => q.owner === me && q.x >= x0 && q.x <= x1 && q.y >= y0 && q.y <= y1); us = bs.length ? bs.filter(q => q.type === bs[0].type) : []; } setSel(add ? [...new Set([...units(), ...us.filter(u => u.k === 'u')])] : us); }
+function box(a, b, c, d, add) { const x0 = Math.min(a, c), x1 = Math.max(a, c), y0 = Math.min(b, d), y1 = Math.max(b, d); let us = G.units.filter(u => {
+  const y = u.vy - (u.type === 'kite' ? 48 : u.d.air ? 34 : 9);
+  return u.owner === me && !u.hidden && u.vx >= x0 - 8 && u.vx <= x1 + 8 && y >= y0 - 9 && y <= y1 + 9;
+}); const army = us.filter(u => u.d.cls !== 'worker'); if (army.length && us.length > army.length) us = army; if (!us.length) { const bs = G.blds.filter(q => q.owner === me && q.x >= x0 && q.x <= x1 && q.y >= y0 && q.y <= y1); us = bs.length ? bs.filter(q => q.type === bs[0].type) : []; } setSel(add ? [...new Set([...units(), ...us.filter(u => u.k === 'u')])] : us); }
 const sameType = u => { const [x1, y1] = toW(W, H); return (u.k === 'u' ? G.units : G.blds).filter(o => o.owner === me && o.type === u.type && !o.hidden && o.x > cam.x && o.x < x1 && o.y > cam.y && o.y < y1); };
 
 const tileAt = (wx, wy) => [Math.max(0, Math.min(G.n - 1, wx / TILE | 0)), Math.max(0, Math.min(G.n - 1, wy / TILE | 0))];

@@ -325,7 +325,7 @@ class Game {
     const d = e.d, sp = { bolt: 480, quill: 400, shell: 230, bile: 210, spark: 330, thorn: 300, spore: 300, arc: 700, dust: 260 }[d.proj]; const z = e.k === 'b' ? 46 : d.air ? 44 : 14;
     const shot = { x: e.x, y: e.y, z0: z, sx: e.x, sy: e.y, tx: t.x, ty: t.y, tid: d.splash ? 0 : t.id, tz: t.k === 'b' ? 14 : t.d.air ? 40 : 10, src: e.id, owner: e.owner, dmg: this.dmgOf(e), splash: d.splash, poison: d.poison, kind: d.proj === 'bolt' && e.k === 'b' && this.players[e.owner].f === 'gloam' ? 'bile' : d.proj, sp, t: 0, cls: d.cls, T: Math.max(.08, Math.hypot(t.x - e.x, t.y - e.y) / sp) };
     // Keep the firing direction even if the crew turns or dies while the round is airborne.
-    if (d.proj === 'shell') shot.dir = e.dir;
+    if (d.proj === 'shell' || d.proj === 'arc') shot.dir = e.dir;
     if (d.volley) for (let i = 0; i < d.volley; i++) this.shots.push({ ...shot, bow: i });
     else this.shots.push(shot);
     this.ev('shot', e.x, e.y, { kind: d.proj, dir: e.dir });
