@@ -1,9 +1,12 @@
-// Wicker Concord has a recorded playlist, and Harvester, Warrior and Knight voices. Other sounds are synthesised.
+// Both factions have recorded playlists. Wicker Concord also has recorded Harvester, Warrior and Knight voices. Other sounds are synthesised.
 const Snd = (() => {
   let ac, out, mus, nb, on = true, musOn = true, last = {}, timer = 0, step = 0, next = 0, faction = null;
   const scale = [0, 1, 3, 5, 7, 8, 10], root = 130.8, R = Math.random;
-  const wickTrack = document.getElementById('wickTrack');
-  const wickSongs = ['March_of_the_Wicker_Kin.mp3', 'Where_the_Willow_Bends.mp3'];
+  const musicTrack = document.getElementById('musicTrack');
+  const songs = {
+    wick: ['March_of_the_Wicker_Kin.mp3', 'Where_the_Willow_Bends.mp3'],
+    gloam: ['The_Breathing_Gloam_Root.mp3', 'The_Mossy_Jig.mp3'],
+  };
   const response = new Audio();
   response.volume = .83;
   // Takes recorded for each moment by scripts/wick-voices.mjs.
@@ -41,31 +44,38 @@ const Snd = (() => {
     speak(`harvester/${speaker.female ? 'female' : 'male'}-${line}`, 'ack_wick');
   }
   let song = 0;
-  wickTrack.volume = .35;
-  wickTrack.addEventListener('ended', () => {
-    if (faction !== 'wick') return;
-    song = (song + 1) % wickSongs.length;
+  musicTrack.volume = .35;
+  musicTrack.addEventListener('ended', () => {
+    if (!songs[faction]) return;
+    song = (song + 1) % songs[faction].length;
     syncMusic();
   });
-  function syncMusic() {
+  // The synthesised Gloamroot tune only stands in when its recording cannot play.
+  function setSynth(playing) {
     clearInterval(timer);
-    const synth = musOn && faction === 'gloam' && ac;
-    if (mus) mus.gain.value = synth ? .16 : 0;
-    if (synth) {
+    if (mus) mus.gain.value = playing ? .16 : 0;
+    if (playing) {
       next = ac.currentTime + .3;
       timer = setInterval(tune, 120);
     }
-    if (musOn && faction === 'wick') {
-      if (wickTrack.getAttribute('src') !== wickSongs[song]) wickTrack.src = wickSongs[song];
-      if (wickTrack.paused) wickTrack.play().catch(err => {
-        if (err.name !== 'AbortError') console.warn('Wicker Concord music unavailable', err);
+  }
+  function syncMusic() {
+    setSynth(false);
+    const list = songs[faction];
+    if (musOn && list) {
+      const src = list[song];
+      if (musicTrack.getAttribute('src') !== src) musicTrack.src = src;
+      if (musicTrack.paused) musicTrack.play().catch(err => {
+        if (err.name === 'AbortError') return;
+        console.warn('Music unavailable', src, err);
+        if (musOn && faction === 'gloam' && ac) setSynth(true);
       });
     } else {
-      wickTrack.pause();
-      if (faction !== 'wick' && wickTrack.hasAttribute('src')) {
+      musicTrack.pause();
+      if (!list && musicTrack.hasAttribute('src')) {
         song = 0;
-        wickTrack.removeAttribute('src');
-        wickTrack.load();
+        musicTrack.removeAttribute('src');
+        musicTrack.load();
       }
     }
   }
@@ -77,6 +87,7 @@ const Snd = (() => {
   function start(f) {
     response.pause();
     lastLine = '';
+    if (f !== faction) song = 0;
     faction = f;
     try { if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)(); out = ac.createGain(); out.gain.value = .5; out.connect(ac.destination); mus = ac.createGain(); const d = ac.createDelay(1), fb = ac.createGain(); d.delayTime.value = .42; fb.gain.value = .36; mus.connect(out); mus.connect(d); d.connect(fb); fb.connect(d); fb.connect(out); nb = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const a = nb.getChannelData(0); for (let i = 0; i < a.length; i++) a[i] = R() * 2 - 1; } ac.resume(); } catch (e) { ac = null; }
     syncMusic();
