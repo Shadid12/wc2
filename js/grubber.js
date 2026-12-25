@@ -5,10 +5,10 @@ const Grubber = (() => {
   const { add, sub, mix, norm, cross, cols, mul, euler, reach, track, copy, clamp, bump } = Swordsman.kit;
   const { sin, cos, PI, max, min, abs } = Math, TAU = 2 * PI;
 
-  const FRAMES = { i: 36, w: 16, k: 18, d: 26 }, STRIDE = 5.4, IDLE_T = 6.8;
+  const FRAMES = { i: 36, w: 16, k: 18, d: 26 }, STRIDE = 5.5, IDLE_T = 6.8;
   const FALL_T = [1.5, 1.68], FALLS = [
-    { soft: true, thud: .54, clang: .64, drop: [13, -13], pool: [8, 0], spores: [22, 6] },
-    { soft: true, thud: .58, clang: .68, drop: [-6, -15], pool: [-10, 0], spores: [-21, -3] },
+    { soft: true, thud: .54, clang: .64, drop: [14, -15], pool: [8, 0], spores: [21, 15] },
+    { soft: true, thud: .58, clang: .68, drop: [-7, -16], pool: [-10, 0], spores: [-27, 11] },
   ];
   const smooth = (t, a, b) => { const u = clamp((t - a) / (b - a), 0, 1); return u * u * (3 - 2 * u); };
   const at = (p, R, v) => add(p, mul(R, v));
@@ -17,34 +17,34 @@ const Grubber = (() => {
   // Body and face angles are world-aligned; brim pitch/roll rides on top of face.
   // Feet store [x, y, z, toePitch] at the ankle so planted boots stay put.
   const rest = {
-    hip: [0, 0, 8.2], body: [-.05, .06, 0], face: [0, -.2, 0], brim: [-.22, .03],
-    left: [3.3, -7.4, 9.2], right: [1.8, 6.7, 8.2], shaft: [.27, -.32, .91],
+    hip: [0, 0, 8.2], body: [-.05, .05, 0], face: [0, -.21, 0], brim: [-.22, .03],
+    left: [3.4, -7.5, 9.6], right: [1.8, 6.8, 8.2], shaft: [.24, -.28, .93],
     lf: [.5, -2.9, 1.5, 0], rf: [-.5, 2.9, 1.5, 0],
     grip: 0, spore: 0, dibble: 1, sprout: 0, shed: 0, flutter: 0,
   };
 
-  // Rich 4-beat idle vignette:
-  // 1) crouches to inspect and double-poke a tiny bog-sprout with the dibble needle,
-  // 2) straightens up, nudges the brass goggles snug and scans left-right across the fen,
-  // 3) shivers the great spotted cap (shedding drifting spore droplets) and hefts/taps the fork,
+  // Detailed 4-beat idle vignette (36 frames over 6.8s):
+  // 1) leans out right to inspect and double-poke a tiny bog-sprout with the dibble pin,
+  // 2) stands tall, pushes the brass goggles snug and scans wide left & right across the fen,
+  // 3) shivers the great spotted cap (shedding drifting spore droplets) and hefts/stomps the fork,
   // 4) takes a deep settling breath back into rest.
   const idleFree = track(rest, [
     [0, {}],
-    [.07, { hip: [.3, .45, 7.6], body: [-.16, .22, .06], face: [-.38, .2, -.1], brim: [-.06, -.08], right: [4.8, 5.8, 6.8], left: [3.5, -7.5, 9.1] }],
-    [.13, { hip: [.5, .6, 7], body: [-.24, .34, .09], face: [-.46, .3, -.14], brim: [.05, -.14], right: [6.4, 5.1, 4.7], rf: [-.2, 2.95, 1.5, 0], sprout: .75 }],
-    [.17, { hip: [.45, .55, 7.25], body: [-.22, .3, .08], face: [-.42, .26, -.1], brim: [-.04, -.1], right: [5.9, 5.3, 6.4], sprout: 1 }],
-    [.21, { hip: [.55, .62, 6.95], body: [-.26, .35, .1], face: [-.48, .32, -.15], brim: [.07, -.15], right: [6.5, 5, 4.6], sprout: .95 }],
-    [.28, { hip: [.15, .2, 8.35], body: [-.1, .08, .03], face: [-.2, -.05, -.02], brim: [-.2, -.02], right: [5.4, 5.2, 13.8], dibble: .35, sprout: .25 }],
-    [.35, { hip: [-.1, -.2, 8.65], body: [-.02, -.02, -.03], face: [-.1, -.34, .11], brim: [-.32, .1], right: [6.2, 3.85, 20.1], dibble: 0, sprout: 0 }],
-    [.4, { hip: [-.15, -.45, 8.55], body: [.08, 0, -.05], face: [.22, -.28, .05], brim: [-.28, .06], right: [6, 4.1, 19.6], dibble: 0 }],
-    [.45, { hip: [-.1, -.75, 8.4], body: [.16, .04, -.06], face: [.56, -.18, -.11], brim: [-.22, -.09], right: [4.2, 6.4, 13.2], rf: [.4, 2.9, 2.1, -.16], dibble: .5 }],
-    [.53, { hip: [.1, .65, 8.35], body: [-.14, .05, .06], face: [-.44, -.16, .1], brim: [-.2, .11], right: [2.1, 6.8, 8.6], rf: [-.5, 2.9, 1.5, 0], dibble: 1 }],
-    [.6, { hip: [0, .1, 7.45], body: [-.04, .18, 0], face: [0, .08, 0], brim: [-.12, 0], left: [3.2, -7.6, 8.9], right: [2.2, 7.1, 7.8] }],
-    [.65, { hip: [0, -.3, 8.45], body: [.08, .04, -.08], face: [.32, -.22, -.24], brim: [-.28, -.22], left: [3.4, -7.8, 9.8], right: [1.6, 7.3, 9.1], shed: .22, flutter: .9 }],
-    [.7, { hip: [0, .35, 8.5], body: [-.09, .03, .09], face: [-.34, -.24, .25], brim: [-.16, .24], left: [3.3, -7.4, 9.6], right: [2, 7.2, 9], shed: .5, flutter: 1.2 }],
-    [.75, { hip: [.1, -.2, 8.55], body: [.06, .02, -.05], face: [.24, -.26, -.18], brim: [-.3, -.18], left: [4.1, -7.3, 12.4], shaft: [.2, -.25, .95], lf: [.9, -2.9, 2.55, -.14], shed: .75, flutter: .8 }],
-    [.82, { hip: [.15, 0, 7.85], body: [-.02, .1, .02], face: [.04, -.14, .06], brim: [-.12, .08], left: [3.5, -7.4, 9], shaft: [.27, -.32, .91], lf: [.5, -2.9, 1.5, 0], shed: .95 }],
-    [.91, { hip: [0, 0, 8.55], body: [-.05, .02, 0], face: [0, -.24, 0], brim: [-.26, .02], shed: 0, flutter: .35 }],
+    [.06, { hip: [.2, 1.1, 7.6], body: [-.32, .16, .1], face: [-.56, .08, -.12], brim: [-.16, -.12], right: [4.8, 7.4, 7.1], left: [3.5, -7.6, 9.4], sprout: .45 }],
+    [.12, { hip: [.35, 1.45, 7.05], body: [-.4, .24, .14], face: [-.66, .14, -.16], brim: [-.12, -.16], right: [5.9, 8.2, 4.9], rf: [.1, 3.2, 1.5, 0], sprout: .9 }],
+    [.16, { hip: [.3, 1.35, 7.3], body: [-.37, .2, .12], face: [-.62, .1, -.13], brim: [-.16, -.13], right: [5.5, 7.9, 6.7], sprout: 1 }],
+    [.2, { hip: [.38, 1.5, 6.98], body: [-.42, .25, .15], face: [-.68, .15, -.17], brim: [-.11, -.17], right: [6.1, 8.3, 4.8], sprout: 1 }],
+    [.27, { hip: [.1, .45, 8.35], body: [-.16, .06, .05], face: [-.24, -.1, -.04], brim: [-.22, -.04], right: [5.5, 5.4, 14.2], dibble: .3, sprout: .35 }],
+    [.33, { hip: [-.1, -.3, 8.7], body: [-.02, -.03, -.04], face: [-.14, -.36, .12], brim: [-.34, .11], right: [6.25, 3.85, 20.3], left: [4.1, -8.3, 10.1], shaft: [.2, -.36, .91], dibble: 0, sprout: 0 }],
+    [.38, { hip: [-.15, -.45, 8.6], body: [.04, -.02, -.05], face: [.08, -.32, .08], brim: [-.31, .08], right: [6.1, 4.05, 19.9], left: [4.1, -8.3, 10.1], shaft: [.2, -.36, .91], dibble: 0 }],
+    [.45, { hip: [-.1, -.95, 8.45], body: [.22, .03, -.08], face: [.72, -.2, -.15], brim: [-.24, -.13], right: [3.8, 6.6, 12.6], rf: [.5, 2.9, 2.25, -.18], dibble: .55 }],
+    [.54, { hip: [.1, .85, 8.4], body: [-.2, .04, .08], face: [-.62, -.18, .14], brim: [-.22, .15], right: [2.1, 7, 8.5], rf: [-.5, 2.9, 1.5, 0], dibble: 1 }],
+    [.6, { hip: [0, .1, 7.35], body: [-.04, .16, 0], face: [0, .02, 0], brim: [-.14, 0], left: [3.2, -7.7, 9.1], right: [2.2, 7.2, 7.8] }],
+    [.65, { hip: [0, -.45, 8.5], body: [.1, .03, -.1], face: [.38, -.24, -.26], brim: [-.3, -.26], left: [3.5, -8, 10.2], right: [1.5, 7.5, 9.3], flutter: 1.1 }],
+    [.7, { hip: [0, .5, 8.55], body: [-.11, .02, .11], face: [-.4, -.26, .27], brim: [-.16, .27], left: [3.4, -7.5, 10], right: [2.1, 7.4, 9.2], flutter: 1.45 }],
+    [.76, { hip: [.2, -.25, 8.7], body: [.08, -.01, -.06], face: [.26, -.28, -.18], brim: [-.32, -.18], left: [5.4, -7.3, 13.9], shaft: [.32, -.2, .93], lf: [1.2, -3, 3.1, -.2], flutter: 1 }],
+    [.83, { hip: [.2, 0, 7.6], body: [-.02, .11, .03], face: [.04, -.14, .07], brim: [-.11, .09], left: [3.5, -7.5, 9.2], shaft: [.24, -.28, .93], lf: [.5, -2.9, 1.5, 0] }],
+    [.91, { hip: [0, 0, 8.6], body: [-.05, .02, 0], face: [0, -.25, 0], brim: [-.27, .02], flutter: .4 }],
     [1, {}],
   ]);
 
@@ -53,86 +53,88 @@ const Grubber = (() => {
       const o = idleFree(t), br = sin(TAU * 2 * t);
       o.hip[2] += .18 * br;
       o.brim[0] += .025 * sin(TAU * 2 * t - .7);
+      o.shed = t > .63 && t < .9 ? (t - .63) / .27 : 0;
       return o;
     }
     const o = copy(rest), a = t * TAU, lift = sin(a), step = 1 - 4 * abs(t - .5);
-    const sway = walk ? -lift : .4 * sin(a), bob = walk ? (loaded ? .78 : 1.15) * lift * lift : .38 * sin(a * 2);
-    o.hip = [walk ? .35 * sin(2 * a) : 0, sway * .75, 8.2 + bob - .65 * loaded];
-    o.body = [walk ? step * .2 : .1 * sin(a), .06 + .25 * loaded + .04 * bob, .075 * sway];
-    o.face = [walk ? -.1 * step : .32 * sin(a), -.2 + .13 * loaded - .06 * bob, .08 * sway];
-    o.brim = [-.22 + (walk ? .085 * sin(2 * a - .85) : .05 * sin(2 * a - .5)), .03 + .08 * sin(a - .8)];
-    o.flutter = walk ? 1.45 + .95 * sin(2 * a - .5) : .45 * sin(a + 1);
+    const sway = walk ? -lift : .42 * sin(a), bob = walk ? (loaded ? .8 : 1.18) * lift * lift : .38 * sin(a * 2);
+    o.hip = [walk ? .38 * sin(2 * a) : 0, sway * .78, 8.2 + bob - .65 * loaded];
+    o.body = [walk ? step * .22 : .12 * sin(a), .05 + .25 * loaded + .04 * bob, .08 * sway];
+    o.face = [walk ? -.11 * step : .38 * sin(a), -.21 + .06 * loaded - .06 * bob, .08 * sway];
+    o.brim = [-.22 + (walk ? .09 * sin(2 * a - .85) : .05 * sin(2 * a - .5)), .03 + .08 * sin(a - .8)];
+    o.flutter = walk ? 1.5 + .95 * sin(2 * a - .5) : .45 * sin(a + 1);
     o.dibble = loaded ? 0 : 1;
     if (walk) for (const side of [-1, 1]) {
       const p = (t + (side < 0 ? 0 : .5)) % 1;
       let fx, fz, toe;
       if (p < .5) {
         fx = STRIDE * (1 - 4 * p); fz = 1.5;
-        toe = p < .11 ? -.28 * (1 - p / .11) : p > .34 ? .52 * ((p - .34) / .16) : 0;
+        toe = p < .11 ? -.28 * (1 - p / .11) : p > .34 ? .54 * ((p - .34) / .16) : 0;
       } else {
         const q = (p - .5) * 2, e = q * q * (3 - 2 * q);
         fx = -STRIDE + 2 * STRIDE * (.3 * q + .7 * e);
-        fz = 1.5 + (loaded ? 2.15 : 2.85) * sin(PI * q);
-        toe = q < .45 ? .52 - 1.2 * q : -.02 - .26 * ((q - .45) / .55);
+        fz = 1.5 + (loaded ? 2.2 : 2.95) * sin(PI * q);
+        toe = q < .45 ? .54 - 1.22 * q : -.02 - .26 * ((q - .45) / .55);
       }
       o[side < 0 ? 'lf' : 'rf'] = [fx, 2.9 * side, fz, toe];
     }
     const sw = walk ? step : 0;
-    o.left = [3.3 + 2.2 * sw + 1.1 * loaded, -7.4 + sway * .45, 9.2 + bob * .8 + .9 * loaded + .7 * sw];
-    o.shaft = [.27 + .25 * sw - .08 * loaded, -.32 + .07 * sway + .1 * loaded, .91];
-    o.right = loaded ? [4.75, 4.15, 13.6 + bob] : [1.8 - 4.5 * sw, 6.7 + sway * .45, 8.2 + bob + 1.6 * sw * sw];
+    o.left = [3.4 + 2.3 * sw + 1.1 * loaded, -7.5 + sway * .45, 9.6 + bob * .8 + .85 * loaded + .75 * sw];
+    o.shaft = [.24 + .26 * sw - .06 * loaded, -.28 + .07 * sway + .08 * loaded, .93];
+    o.right = loaded ? [4.75, 4.15, 13.6 + bob] : [1.8 - 4.6 * sw, 6.8 + sway * .45, 8.2 + bob + 1.65 * sw * sw];
     return o;
   }
 
-  // Working and combat strokes (impact/contact lands at t = .5):
+  // Working and combat strokes (contact lands at t = .5). The chin and cap stay lifted
+  // through forward leans so the goggles and extended fork read clearly from above:
   // 0 harvest timber, 1 cultivate/grow structure, 2 bog-fork jab, 3 spore-gall mend.
   const work = [
     [[0, {}],
-      [.16, { hip: [-.8, 0, 7.6], body: [-.28, .18, 0], left: [4.2, -6.8, 12.8], right: [6.8, 2.2, 11.2], shaft: [.66, -.38, .72], dibble: 0 }],
-      [.34, { hip: [-1.2, -.6, 9.3], body: [-.48, -.18, -.1], face: [0, -.08, .1], left: [2.8, -8.8, 18.2], shaft: [.22, -.8, .58], right: [5.8, -1, 15.2], grip: .85, rf: [3, 3, 3, -.22], brim: [-.36, .14], dibble: 0 }],
-      [.5, { hip: [2.2, 0, 7], body: [.26, .48, 0], face: [0, .14, 0], left: [10.4, -1.8, 12.2], shaft: [1, .1, -.26], grip: 1, rf: [4.2, 3, 1.5, 0], lf: [-2, -3, 2, .24], brim: [-.08, -.08], flutter: 2.1, dibble: 0 }, true],
-      [.6, { hip: [2.5, 0, 6.6], body: [.34, .56, 0], face: [0, .22, 0], left: [10.8, -1, 11.4], shaft: [1, .04, -.34], grip: 1, rf: [4.2, 3, 1.5, 0], lf: [-2, -3, 2, .24], brim: [-.04, 0], dibble: 0 }],
-      [.8, { hip: [-.3, 0, 8], body: [0, .12, 0], left: [6.8, -3.4, 10.2], shaft: [.94, -.12, .2], right: [6.6, 3.2, 10], grip: .55, rf: [2, 3, 2.3, .14], dibble: .3 }],
+      [.16, { hip: [-.8, 0, 7.7], body: [-.28, .14, 0], face: [-.1, -.22, 0], left: [4.2, -6.8, 13], right: [6.8, 2.2, 11.4], shaft: [.64, -.38, .72], dibble: 0 }],
+      [.34, { hip: [-1.3, -.6, 9.3], body: [-.48, -.18, -.1], face: [-.16, -.28, .1], left: [2.8, -8.6, 18.4], shaft: [.2, -.78, .6], right: [5.8, -1, 15.4], grip: .85, rf: [3, 3, 3, -.22], brim: [-.34, .14], dibble: 0 }],
+      [.5, { hip: [2.5, 0, 7], body: [.26, .42, 0], face: [.06, -.12, 0], left: [12.4, -1.6, 12.2], shaft: [1, .08, -.22], grip: 1, rf: [4.5, 3, 1.5, 0], lf: [-2.2, -3, 2, .24], brim: [-.22, -.08], flutter: 2.2, dibble: 0 }, true],
+      [.61, { hip: [2.8, 0, 6.6], body: [.34, .48, 0], face: [.08, -.08, 0], left: [12.8, -.8, 11.3], shaft: [1, .04, -.3], grip: 1, rf: [4.5, 3, 1.5, 0], lf: [-2.2, -3, 2, .24], brim: [-.18, 0], dibble: 0 }],
+      [.8, { hip: [-.3, 0, 8], body: [0, .1, 0], face: [0, -.18, 0], left: [7.2, -3.4, 10.4], shaft: [.92, -.12, .24], right: [6.6, 3.2, 10.2], grip: .55, rf: [2, 3, 2.3, .14], dibble: .3 }],
       [1, {}]],
     [[0, {}],
-      [.22, { hip: [-.6, 0, 8.9], body: [-.32, .04, 0], left: [4, -7.8, 15.4], shaft: [.92, -.48, .38], right: [5.2, 4.8, 13.2], face: [0, .16, 0], dibble: 0 }],
-      [.36, { hip: [-.2, 0, 9.1], body: [-.12, .28, 0], left: [8.2, -4.8, 15.2], shaft: [.98, .1, -.24], right: [6.2, 1.8, 14.2], grip: .7, face: [0, .24, 0], lf: [3.2, -3, 3.1, -.2], brim: [-.3, .05], dibble: 0 }],
-      [.5, { hip: [1.7, 0, 5.9], body: [.12, .66, 0], left: [9.4, -2.5, 7.9], shaft: [.68, .12, -.78], grip: 1, face: [0, .42, 0], lf: [4.3, -3, 1.5, 0], brim: [-.05, 0], flutter: 1.7, dibble: 0 }, true],
-      [.68, { hip: [.5, .4, 5.8], body: [.02, .54, -.1], left: [6.2, -2.8, 8.7], shaft: [.42, .16, -.9], grip: 1, face: [0, .38, .1], lf: [4.3, -3, 1.5, 0], brim: [-.14, .08], dibble: 0 }],
-      [.84, { body: [-.12, .2, 0], left: [5, -6, 10.4], right: [5.6, 3, 11], shaft: [.88, -.16, .2], face: [0, .12, 0], lf: [2, -3, 2.4, .1], spore: .45, dibble: .4 }],
+      [.22, { hip: [-.6, 0, 8.9], body: [-.3, .04, 0], face: [-.1, -.14, 0], left: [4.2, -7.8, 15.6], shaft: [.9, -.46, .4], right: [5.4, 4.8, 13.4], dibble: 0 }],
+      [.36, { hip: [-.1, 0, 9.1], body: [-.1, .22, 0], face: [0, -.08, 0], left: [9.2, -4.6, 15.2], shaft: [.96, .1, -.26], right: [6.6, 1.8, 14.2], grip: .72, lf: [3.4, -3, 3.1, -.2], brim: [-.3, .05], dibble: 0 }],
+      [.5, { hip: [2, 0, 6], body: [.12, .52, 0], face: [.04, -.04, 0], left: [11.6, -2.2, 8.4], shaft: [.76, .1, -.64], grip: 1, lf: [4.6, -3, 1.5, 0], brim: [-.22, 0], flutter: 1.8, dibble: 0 }, true],
+      [.68, { hip: [.7, .4, 5.9], body: [.02, .44, -.1], face: [0, -.06, .08], left: [8.2, -2.6, 9], shaft: [.54, .14, -.82], grip: 1, lf: [4.6, -3, 1.5, 0], brim: [-.24, .08], dibble: 0 }],
+      [.84, { body: [-.12, .16, 0], face: [0, -.14, 0], left: [5.4, -6, 10.6], right: [6, 3.2, 11.4], shaft: [.84, -.16, .26], lf: [2, -3, 2.4, .1], spore: .55, dibble: .4 }],
       [1, {}]],
     [[0, {}],
-      [.31, { hip: [-2, 1, 6.8], body: [-.64, .14, 0], left: [-2.2, -7.8, 11], shaft: [1, .18, .1], right: [5.2, 3.2, 12.6], grip: .75, lf: [2.2, -3, 3.1, -.3], brim: [-.3, .12], dibble: 0 }],
-      [.5, { hip: [4, -.8, 7.2], body: [.54, .44, .1], left: [14.8, -2.2, 13], shaft: [1, .06, .06], grip: .9, lf: [7.4, -3, 1.5, 0], rf: [-2.2, 3, 2.6, .42], face: [0, -.04, 0], brim: [-.06, -.1], flutter: 2.7, dibble: 0 }, true],
-      [.63, { hip: [3.1, -.6, 7.1], body: [.42, .38, 0], left: [12.8, -2.8, 12.8], shaft: [1, .08, 0], grip: .8, lf: [7.2, -3, 1.5, 0], rf: [-2, 3, 2.4, .36], dibble: 0 }],
-      [.83, { hip: [.5, 0, 7.8], body: [.1, .12, 0], left: [5.2, -6, 10.8], shaft: [.82, -.2, .48], lf: [3, -3, 2.9, .15], dibble: .5 }],
+      [.31, { hip: [-2.2, 1, 6.8], body: [-.64, .12, 0], face: [-.18, -.2, 0], left: [-2, -7.8, 11.2], shaft: [1, .18, .1], right: [5.2, 3.2, 12.6], grip: .78, lf: [2.4, -3, 3.1, -.3], brim: [-.3, .12], dibble: 0 }],
+      [.5, { hip: [4.4, -.8, 7.3], body: [.52, .36, .1], face: [.1, -.2, -.06], left: [16.2, -2, 13], shaft: [1, .05, .05], grip: .92, lf: [7.6, -3, 1.5, 0], rf: [-2.4, 3, 2.6, .42], brim: [-.22, -.1], flutter: 2.8, dibble: 0 }, true],
+      [.63, { hip: [3.3, -.6, 7.2], body: [.42, .32, 0], face: [.06, -.18, 0], left: [13.8, -2.6, 12.8], shaft: [1, .07, 0], grip: .82, lf: [7.4, -3, 1.5, 0], rf: [-2.1, 3, 2.4, .36], dibble: 0 }],
+      [.83, { hip: [.5, 0, 7.8], body: [.1, .1, 0], left: [5.4, -6, 10.8], shaft: [.8, -.2, .5], lf: [3, -3, 2.9, .15], dibble: .5 }],
       [1, {}]],
     [[0, {}],
-      [.22, { body: [.32, .16, 0], right: [4.4, 5.8, 13], face: [-.34, .18, -.06], spore: .6, dibble: .6 }],
-      [.37, { hip: [.5, 0, 8.6], body: [.14, .12, 0], right: [7.4, 3.6, 15.8], face: [-.18, .1, -.08], spore: 1, left: [2.2, -7.8, 9.8], dibble: .4 }],
-      [.5, { hip: [2.2, 0, 6.9], body: [-.46, .52, 0], right: [13.4, 1.1, 11.2], left: [.8, -8, 9], shaft: [.14, -.3, .95], face: [0, .22, 0], brim: [-.08, .06], rf: [4.2, 3, 1.5, 0], spore: 1, dibble: .8, flutter: 1.4 }, true],
-      [.66, { hip: [1.8, 0, 6.8], body: [-.38, .48, .05], right: [12.4, 2, 10.1], left: [1.2, -7.9, 9], face: [-.1, .26, 0], rf: [4, 3, 1.5, 0], spore: .7, dibble: 1 }],
-      [.84, { hip: [.7, 0, 7.6], body: [-.18, .26, 0], right: [7.2, 4.8, 9.2], face: [0, .08, 0], rf: [2.2, 3, 2.1, .1], spore: .15, dibble: 1 }],
+      [.22, { body: [.3, .12, 0], right: [4.8, 6, 13.2], face: [-.34, -.06, -.06], brim: [-.22, -.05], spore: .65, dibble: .6 }],
+      [.37, { hip: [.6, 0, 8.6], body: [.12, .1, 0], right: [8.2, 3.8, 16], face: [-.18, -.12, -.08], brim: [-.24, -.06], spore: 1, left: [2.2, -7.8, 10], dibble: .4 }],
+      [.5, { hip: [2.4, 0, 7], body: [-.46, .42, 0], right: [15, 1.2, 11.4], left: [.8, -8, 9.2], shaft: [.14, -.3, .95], face: [-.12, -.08, 0], brim: [-.22, .06], rf: [4.4, 3, 1.5, 0], spore: 1, dibble: .8, flutter: 1.5 }, true],
+      [.66, { hip: [1.9, 0, 6.9], body: [-.38, .38, .05], right: [13.6, 2.1, 10.4], left: [1.2, -7.9, 9.2], face: [-.16, -.06, 0], brim: [-.2, .04], rf: [4.1, 3, 1.5, 0], spore: .75, dibble: 1 }],
+      [.84, { hip: [.7, 0, 7.6], body: [-.18, .2, 0], right: [7.4, 4.9, 9.4], face: [0, -.14, 0], rf: [2.2, 3, 2.1, .1], spore: .18, dibble: 1 }],
       [1, {}]],
   ].map(keys => track(rest, keys));
 
   // Two directional falls: thrown forward onto the belly or knocked backward off the heels.
-  // Both send the oversized cap rolling and the bog-fork clattering loose.
+  // Both send the oversized cap rolling clear of the stipe head and the bog-fork clattering loose.
   const falls = [
     [[0, {}],
-      [.15, { hip: [1.1, 0, 8.9], body: [.18, .42, -.13], face: [0, .28, -.1], left: [6, -9.2, 12.4], right: [7.2, 7.2, 13.2], dibble: 0 }],
-      [.35, { hip: [2.2, 0, 4.7], body: [.08, .68, .04], face: [.2, .5, 0], left: [9.4, -8.2, 6], right: [11.2, 5.4, 6], lf: [-2.2, -3, 3, .9], rf: [-3.1, 3, 3, 1], dibble: 0 }],
-      [.54, { hip: [4.2, 0, 3.8], body: [.06, 1.52, 0], face: [.92, 1.16, .68], left: [12.4, -8.2, 1.5], right: [15, 7, 1.5], lf: [-2.2, -3, 4, 1.3], rf: [-3.2, 3, 3.1, 1.2], dibble: 0 }, true],
-      [.66, { hip: [4.2, 0, 4.35], body: [.06, 1.38, .1], face: [.98, 1.05, .74], lf: [-2.2, -3, 5, 1.44], rf: [-3.2, 3, 4, 1.38], dibble: 0 }],
-      [.85, { hip: [4.2, 0, 3.7], body: [.06, 1.49, .1], face: [1, 1.14, .84], lf: [-2.2, -4, 2.5, 1.25], rf: [-3.2, 3.2, 2.5, 1.35], sprout: .35, dibble: 0 }],
-      [1, { hip: [4.2, 0, 3.7], body: [.06, 1.49, .1], face: [1, 1.14, .84], lf: [-2.2, -4, 2.5, 1.25], rf: [-3.2, 3.2, 2.5, 1.35], sprout: 1, dibble: 0 }]],
+      [.15, { hip: [1.1, 0, 8.9], body: [.18, .42, -.13], face: [0, .24, -.1], left: [6, -9.2, 12.4], right: [7.2, 7.2, 13.2], dibble: 0 }],
+      [.35, { hip: [2.2, 0, 4.7], body: [.08, .68, .04], face: [.24, .48, 0], left: [9.4, -8.2, 6], right: [11.2, 5.4, 6], lf: [-2.2, -3, 3, .9], rf: [-3.1, 3, 3, 1], dibble: 0 }],
+      [.54, { hip: [4, 0, 3.8], body: [.06, 1.52, 0], face: [.95, 1.12, .72], left: [12.4, -8.4, 1.5], right: [14.8, 7.2, 1.5], lf: [-2.4, -3, 4, 1.3], rf: [-3.4, 3, 3.1, 1.2], dibble: 0 }, true],
+      [.66, { hip: [4, 0, 4.35], body: [.06, 1.38, .1], face: [1.02, 1.02, .78], lf: [-2.4, -3, 5, 1.44], rf: [-3.4, 3, 4, 1.38], dibble: 0 }],
+      [.85, { hip: [4, 0, 3.7], body: [.06, 1.49, .1], face: [1.05, 1.1, .86], lf: [-2.4, -4, 2.5, 1.25], rf: [-3.4, 3.2, 2.5, 1.35], sprout: .35, dibble: 0 }],
+      [1, { hip: [4, 0, 3.7], body: [.06, 1.49, .1], face: [1.05, 1.1, .86], lf: [-2.4, -4, 2.5, 1.25], rf: [-3.4, 3.2, 2.5, 1.35], sprout: 1, dibble: 0 }]],
     [[0, {}],
       [.15, { hip: [-1.1, 0, 8.4], body: [-.16, -.46, .12], face: [0, -.7, .16], left: [3, -10.2, 14.2], right: [4, 9.2, 15], dibble: 0 }],
-      [.37, { hip: [-3.2, 0, 5.2], body: [.14, -.78, .1], face: [-.14, -.82, .2], left: [-6, -10, 11], right: [-5, 10, 11], lf: [3.2, -3, 2.2, -.6], rf: [1.2, 3, 3.2, -.75], dibble: 0 }],
-      [.58, { hip: [-5.2, 0, 3.8], body: [.14, -1.53, 0], face: [-.2, -1.5, .25], left: [-10.4, -9, 1.4], right: [-13, 8, 1.5], lf: [2.2, -3, 5, -1.1], rf: [1.2, 3, 6, -1.25], dibble: 0 }, true],
-      [.7, { hip: [-5.2, 0, 4.3], body: [.14, -1.37, -.1], face: [-.26, -1.26, .16], lf: [2.2, -3.2, 5.8, -1.2], rf: [1.2, 3.2, 4.4, -1.1], dibble: 0 }],
-      [.86, { hip: [-5.2, 0, 3.8], body: [.14, -1.49, -.06], face: [-.32, -1.48, .36], lf: [2.2, -4, 2, -1.15], rf: [1.2, 4, 2, -1.3], sprout: .35, dibble: 0 }],
-      [1, { hip: [-5.2, 0, 3.8], body: [.14, -1.49, -.06], face: [-.32, -1.48, .36], lf: [2.2, -4, 2, -1.15], rf: [1.2, 4, 2, -1.3], sprout: 1, dibble: 0 }]],
+      [.37, { hip: [-3.2, 0, 5.2], body: [.14, -.78, .1], face: [-.18, -.82, .2], left: [-6, -10, 11], right: [-5, 10, 11], lf: [3.2, -3, 2.2, -.6], rf: [1.2, 3, 3.2, -.75], dibble: 0 }],
+      [.58, { hip: [-5, 0, 3.8], body: [.14, -1.53, 0], face: [-.32, -1.46, .28], left: [-10.4, -9.2, 1.4], right: [-12.8, 8.4, 1.5], lf: [2.2, -3, 5, -1.1], rf: [1.2, 3, 6, -1.25], dibble: 0 }, true],
+      [.7, { hip: [-5, 0, 4.3], body: [.14, -1.37, -.1], face: [-.38, -1.24, .2], lf: [2.2, -3.2, 5.8, -1.2], rf: [1.2, 3.2, 4.4, -1.1], dibble: 0 }],
+      [.86, { hip: [-5, 0, 3.8], body: [.14, -1.49, -.06], face: [-.46, -1.44, .4], lf: [2.2, -4, 2, -1.15], rf: [1.2, 4, 2, -1.3], sprout: .35, dibble: 0 }],
+      [1, { hip: [-5, 0, 3.8], body: [.14, -1.49, -.06], face: [-.46, -1.44, .4], lf: [2.2, -4, 2, -1.15], rf: [1.2, 4, 2, -1.3], sprout: 1, dibble: 0 }]],
   ].map(keys => track(rest, keys, true));
 
   const coat = '#258c71', coat2 = '#2ea083', trim = '#145344', cowl = '#2c9b7e', cowl2 = '#1c6d58';
@@ -179,12 +181,14 @@ const Grubber = (() => {
     m.el(.42, 0, 8.55, 5.18, 5.6, 1.65, cowl, 'n');
     m.cyl(.38, 0, 8.95, .45, 0, 9.75, 5.05, 4.75, cowl2, 'n');
     m.limb(-3.7, 3.3, 8.45, -7.4 - o.flutter * .85, 5.5, 5 + o.flutter * .75, 1.35, .82, cowl, 'n');
-    // Tiny Gloamroot toadstools sprouting from the fallen coat after death
+    // Tiny Gloamroot toadstools sprouting skyward from the fallen body after death
     if (dying && o.sprout > .02) {
-      for (const [x, y, z, s] of [[-4.4, -1.6, 4.4, 1], [-3.8, 2.1, 2.6, .78], [-4.7, .6, 6.1, .68]]) {
-        const k = o.sprout * s;
-        m.cyl(x, y, z, x - 2.6 * k, y + .3 * k, z + .6 * k, .45 * k, .36 * k, '#f5e6bc');
-        m.el(x - 2.85 * k, y + .34 * k, z + .66 * k, .62 * k, 1.55 * k, 1.55 * k, 'T');
+      m.frame();
+      const c = at(o.hip, R, [0, 0, 3.6]);
+      for (const [dx, dy, s] of [[-1.2, -1.8, 1], [1.8, 2.1, .82], [-2.5, 1.3, .7]]) {
+        const k = o.sprout * s, bx = c[0] + dx, by = c[1] + dy, bz = c[2] + 3.4;
+        m.cyl(bx, by, bz - .4, bx + dx * .2, by + dy * .2, bz + 2.5 * k, .46 * k, .36 * k, '#f5e6bc');
+        m.el(bx + dx * .22, by + dy * .22, bz + 2.75 * k, 1.55 * k, 1.55 * k, .72 * k, 'T', 'n');
       }
     }
   }
@@ -201,14 +205,14 @@ const Grubber = (() => {
     m.el(...add(hand, [.95, -.88 * side, .45]), .86, .82, .98, '#ab7e62');
     // Slender bone/root dibble needle pinched in the right glove (concept art detail)
     if (side > 0 && o.dibble > .05) {
-      const l = 4.5 * o.dibble, tip = add(hand, [.75 * o.dibble, -.15, -1.2 - l]);
-      m.cyl(...add(hand, [.45, -.1, -.5]), ...tip, .38, .08, '#cdb696');
-      m.el(...add(hand, [.42, -.1, -.35]), .58, .55, .62, '#5c4132');
+      const l = 4.6 * o.dibble, tip = add(hand, [.8 * o.dibble, .15 * o.dibble, -1.2 - l]);
+      m.cyl(...add(hand, [.45, 0, -.5]), ...tip, .38, .08, '#cdb696');
+      m.el(...add(hand, [.42, 0, -.35]), .58, .55, .62, '#5c4132');
     }
     if (side > 0 && o.spore > .02) {
-      const r = 1.95 * o.spore;
-      m.el(...add(hand, [1.35, -.1, 1.45]), r, r, r, '#b6ed4e', 'g');
-      m.el(...add(hand, [1.75, -.1, 1.85]), r * .48, r * .48, r * .48, '#fff7b2', 'g');
+      const r = 2.05 * o.spore;
+      m.el(...add(hand, [1.4, -.1, 1.45]), r, r, r, '#b6ed4e', 'g');
+      m.el(...add(hand, [1.82, -.1, 1.88]), r * .5, r * .5, r * .5, '#fff7b2', 'g');
     }
   }
 
@@ -270,67 +274,72 @@ const Grubber = (() => {
     const x = norm(cross(ref, z)), y = cross(z, x);
     m.frame(cols(x, y, z), hand);
     // Upper grip & carved wooden collar
-    m.post(0, 0, -2.6, 5.6, .92, .82, '#86654f', 'n');
-    m.post(0, 0, 1.85, 1.2, 1.08, 1.02, '#694d3b', 'n');
+    m.post(0, 0, -2.6, 5.9, .95, .86, '#86654f', 'n');
+    m.post(0, 0, 2, 1.3, 1.14, 1.06, '#694d3b', 'n');
     // Flared rough-hewn lower paddle butt with chipped edge
-    m.cyl(0, 0, -2.4, 0, -.15, -8.7, .94, 1.38, '#7d5d47', 'n');
-    m.box(0, -.22, -6.35, .48, 1.42, 2.55, '#8f6e57', 'o');
-    m.box(0, .92, -5.6, .46, .55, 1.35, '#684c3a');
-    m.box(0, -.35, -8.85, .44, 1.18, .48, '#5e4333');
+    m.cyl(0, 0, -2.4, 0, -.16, -9.1, .96, 1.44, '#7d5d47', 'n');
+    m.box(0, -.24, -6.6, .5, 1.5, 2.7, '#8f6e57', 'o');
+    m.box(0, .96, -5.8, .48, .58, 1.4, '#684c3a');
+    m.box(0, -.36, -9.25, .46, 1.24, .52, '#5e4333');
     // Broad flat plank center tine with two carved ring-knots/holes
-    const wood = '#96765e', pale = '#b4947a', dark = '#4c3629';
-    m.box(0, 0, 7.8, .44, 1.16, 4.9, wood, 'o');
-    m.box(0, -.12, 12.95, .4, .96, .55, pale);
-    for (const u of [6.3, 9.3]) {
-      m.cyl(-.48, -.05, u, .48, -.05, u, .64, .64, pale);
-      m.cyl(-.52, -.05, u, .52, -.05, u, .38, .38, dark);
+    const wood = '#96765e', pale = '#b6967c', dark = '#4c3629';
+    m.box(0, 0, 8.85, .46, 1.28, 5.75, wood, 'o');
+    m.box(0, -.14, 14.9, .42, 1.05, .62, pale);
+    for (const u of [7.1, 10.6]) {
+      m.cyl(-.5, -.05, u, .5, -.05, u, .72, .72, pale);
+      m.cyl(-.55, -.05, u, .55, -.05, u, .42, .42, dark);
     }
     // Curved U-yoke shoulders, outer root-barbs and slender curved outer prongs
     for (const s of [-1, 1]) {
-      m.limb(0, 0, 3, 0, s * 2.55, 3.85, .74, .62, wood, 'n');
-      m.limb(0, s * 2.55, 3.85, 0, s * 3.45, 5.75, .62, .56, wood, 'n');
-      m.cyl(0, s * 2.85, 3.7, 0, s * 3.35, 2.85, .36, .12, '#6d503e');
-      m.cyl(0, s * 3.45, 5.65, 0, s * 3.32, 11.2, .56, .16, pale);
+      m.limb(0, 0, 3.2, 0, s * 2.85, 4.15, .78, .66, wood, 'n');
+      m.limb(0, s * 2.85, 4.15, 0, s * 3.85, 6.3, .66, .58, wood, 'n');
+      m.cyl(0, s * 3.15, 3.95, 0, s * 3.7, 3, .38, .12, '#6d503e');
+      m.cyl(0, s * 3.85, 6.2, 0, s * 3.68, 12.8, .6, .18, pale);
     }
   }
 
   function cargo(m, o, carry) {
-    const p = at(o.hip, euler(...o.body), [-7.5, 0, 4.6]);
+    const p = at(o.hip, euler(...o.body), [-7.3, 0, 5.2]);
     m.frame(euler(o.body[0], .06, -.14 * o.hip[1]), p);
     if (carry === 1) {
-      for (const [x, z] of [[-1.8, 0], [1.8, 0], [0, 3]]) {
-        m.cyl(x, -7, z, x, 7, z, 1.85, 1.85, '#8e5733', 'n');
-        for (const s of [-1, 1]) m.cyl(x, s * 6.91, z, x, s * 7.17, z, 1.58, 1.48, '#ffd290');
+      for (const [x, z] of [[-1.8, 0], [1.8, 0], [0, 3.2]]) {
+        m.cyl(x, -8.3, z, x, 8.3, z, 1.9, 1.9, '#8e5733', 'n');
+        for (const s of [-1, 1]) m.cyl(x, s * 8.2, z, x, s * 8.5, z, 1.62, 1.52, '#ffd290');
       }
-      for (const s of [-1, 1]) m.cyl(0, 3.5 * s, 1, 0, 4.35 * s, 1, 3.92, 3.92, '#c39057');
+      for (const s of [-1, 1]) m.cyl(0, 3.8 * s, 1.1, 0, 4.65 * s, 1.1, 4, 4, '#c39057');
     } else {
-      m.el(0, 0, -.4, 4.2, 5.1, 4.5, strap, 'n');
-      m.post(0, 0, 1.3, 1.2, 4.2, 4.3, '#c28347');
-      for (const [x, y, h] of [[-1, -2.3, 4], [-2, 1, 5.8], [1.4, 2, 3.8]]) {
-        if (carry === 0) m.el(x, y, h - .9, 2.24, 2.08, 2.1, y === 1 ? '#ffb534' : '#ea7725', 'g');
-        else m.cyl(x, y, 2, x * 1.8, y * 1.8, h + 2.7, 2.23, .15, '#4ae4ce', 'g');
+      m.el(0, 0, -.3, 4.4, 5.4, 4.7, strap, 'n');
+      m.post(0, 0, 1.5, 1.25, 4.45, 4.55, '#c28347');
+      for (const [x, y, h] of [[-1, -2.7, 4.5], [-1.8, 1.2, 6.4], [1.3, 2.5, 4.3]]) {
+        if (carry === 0) m.el(x, y, h - .6, 2.4, 2.25, 2.25, y > 0 ? '#ffb534' : '#ea7725', 'g');
+        else m.cyl(x, y, 2, x * 1.9, y * 1.9, h + 3.4, 2.3, .16, '#4ae4ce', 'g');
       }
     }
   }
 
   // Idle ambient props inspired directly by the concept art:
-  // a tiny mushroom sprout peeking up when poked, and drifting spore-droplets shed from the gills.
+  // a tiny mushroom cluster peeking out of the moss when poked, and drifting
+  // spore-droplets shaking loose from both sides of the gills.
   function idleLife(m, o, head) {
     m.frame();
     if (o.sprout > .02) {
       const k = o.sprout;
-      m.el(6.9, 4.7, .35 * k, 1.8 * k, 1.6 * k, .55 * k, '#5e7d37', 'f');
-      for (const [dx, dy, h, r] of [[0, 0, 2.3, 1.45], [-1.1, 1.1, 1.4, .95]]) {
-        m.cyl(6.9 + dx, 4.7 + dy, .2, 6.9 + dx * 1.15, 4.7 + dy * 1.15, h * k, .45 * k, .36 * k, '#f2e2b6');
-        m.el(6.9 + dx * 1.18, 4.7 + dy * 1.18, (h + .25) * k, r * k, r * k, .72 * k, 'T', 'n');
+      m.el(7.1, 9.1, .38 * k, 2.1 * k, 1.9 * k, .6 * k, '#5e7d37', 'f');
+      for (const [dx, dy, h, r] of [[0, 0, 2.6, 1.65], [-1.2, 1.2, 1.55, 1.08]]) {
+        m.cyl(7.1 + dx, 9.1 + dy, .2, 7.1 + dx * 1.15, 9.1 + dy * 1.15, h * k, .5 * k, .4 * k, '#f2e2b6');
+        m.el(7.1 + dx * 1.18, 9.1 + dy * 1.18, (h + .3) * k, r * k, r * k, .8 * k, 'T', 'n');
       }
     }
     if (o.shed > .01) {
-      for (const [lag, y, x, r, col] of [[0, 8.8, -1.2, .72, 'T'], [.18, 9.6, .8, .58, '#faecc2'], [.34, 8.1, -2.4, .52, 'T']]) {
+      const drops = [
+        [0, 9.6, -1.2, .86, 'T'], [.14, -9.4, .6, .8, 'T'],
+        [.24, 10.4, 1.1, .68, '#faecc2'], [.34, -10.1, -1.6, .66, '#faecc2'],
+      ];
+      for (const [lag, y, x, r, col] of drops) {
         const u = clamp((o.shed - lag) / (1 - lag), 0, 1);
         if (u <= 0 || u >= 1) continue;
         const s = r * sin(PI * min(1, u * 1.15));
-        if (s > .14) m.el(head[0] + x, head[1] + y + 1.4 * u, (head[2] + 1.2) * (1 - u) + .7 * u, s * 1.15, s * 1.15, s * .9, col);
+        if (s > .14) m.el(head[0] + x, head[1] + y + Math.sign(y) * 1.5 * u, (head[2] + 1.4) * (1 - u) + .8 * u, s * 1.15, s * 1.15, s * .92, col);
       }
     }
   }
@@ -351,12 +360,17 @@ const Grubber = (() => {
       if (act === 'idle' && carry == null) idleLife(m, o, head);
     } else {
       const F = FALLS[n], sign = n ? -1 : 1;
-      const fly = smooth(t, .16, F.thud), bounce = bump(t, F.thud, F.thud + .22);
+      const fly = smooth(t, .15, F.thud), bounce = bump(t, F.thud, F.thud + .22);
       const loose = smooth(t, .13, F.clang), skip = bump(t, F.clang, F.clang + .18);
-      const hat = mix(brim, [...F.spores, 1.65 + 3.4 * bounce], fly);
-      hat[2] += 7.2 * sin(PI * fly);
-      cap(m, compose(euler(2.5 * fly, sign * (.58 * sin(PI * fly) + .28 * bounce)), euler(0, (o.face[1] + o.brim[0]) * (1 - fly))), hat);
-      const drop = mix(o.left, [...F.drop, 1.15 + 1.85 * skip], loose);
+      const hat = mix(brim, [...F.spores, 3.2 + 3.4 * bounce], fly);
+      hat[2] += 7.8 * sin(PI * fly);
+      // The detached cap tumbles onto its tilted rim so both dome spots and dark gills show
+      const capRot = compose(
+        euler(2.35 * fly, sign * (.52 * sin(PI * fly) + .24 * bounce), (.92 - .2 * bounce) * fly),
+        euler(0, (o.face[1] + o.brim[0]) * (1 - fly))
+      );
+      cap(m, capRot, hat);
+      const drop = mix(o.left, [...F.drop, 1.2 + 1.85 * skip], loose);
       drop[2] += 6.2 * sin(PI * loose);
       fork(m, drop, norm(mix(dir, [sign, -.26, .12 * skip], loose)));
     }
