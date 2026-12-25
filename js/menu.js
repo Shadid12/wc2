@@ -627,7 +627,7 @@ const MenuArt = (() => {
       },
       () => {
         S.seer = sculpt(m => M.seer(m, { w: 0, a: .42, t: .2 }), { yaw: 2.66, box: [-24, -42, 24, 10], scale: 2.15, team: GLOAM_TEAM });
-        S.barkhide = sculpt(m => M.barkhide(m, { w: .22, a: .18, t: .1 }), { yaw: 2.52, box: [-26, -40, 26, 10], scale: 2.05, team: GLOAM_TEAM });
+        S.barkhide = sculpt(m => M.barkhide(m, { act: 'idle', t: .1 }), { yaw: 2.52, box: [-34, -44, 34, 24], scale: 2.05, team: GLOAM_TEAM });
         S.puffling = sculpt(m => M.puffling(m, { w: 0, a: -1, t: 0 }), { yaw: 2.3, box: [-15, -24, 15, 8], scale: 1.6, team: GLOAM_TEAM });
         if (typeof Fire !== 'undefined' && Fire.sheet) flameSheet = Fire.sheet(0);
       },
