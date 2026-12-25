@@ -21,7 +21,7 @@ const R3 = (() => {
   // Surface finishes: '' plain, n mottled, p planks, b brick, s shingles, m metal, g glowing, c spotted cap,
   // w basket weave (round), v basket weave (flat disc facing x), k knitted mail, f fur,
   // r split-reed weave (round), d split-reed weave (dome round z), h plaited straw hat, t twisted rope ring, o oak grain along x,
-  // a thatch, x rubble stone (flagstones on top), j lattice, e furrowed bark along z, i mushroom gills round z
+  // a thatch, x rubble stone (flagstones on top), j lattice, e furrowed bark along z, moss over bark, i mushroom gills round z
   class Model {
     constructor() { this.p = []; this.xf = null; }
     // Optional pose transform for whatever is added next: lean (shear by height), twist about z, then shift
@@ -146,6 +146,15 @@ const R3 = (() => {
         const top = Math.abs(n[2]) > .7, k = top ? 4.6 : 3.3, p = (top ? x : u) / k + 90, q = (top ? y : z * 1.35) / k + 90, i = Math.floor(p), j = Math.floor(q); let d1 = 9, d2 = 9, id = 0;
         for (let X = i - 1; X <= i + 1; X++) for (let Y = j - 1; Y <= j + 1; Y++) { const h = hash3(X, Y, 21), D = Math.hypot(X + .15 + .7 * h - p, Y + .15 + .7 * hash3(X, Y, 22) - q); if (D < d1) { d2 = d1; d1 = D; id = h; } else if (D < d2) d2 = D; }
         f = (.78 + .38 * id) * (d2 - d1 < .13 ? .6 : 1); break; }
+      case 'moss': { // Coarse patches of moss follow the grain, finer flecks break up the edges.
+        const patch = noise3(x * .18, y * .18, z * .1), fleck = noise3(x * 1.2, y * 1.2, z * 1.2);
+        const cover = Math.min(1, Math.max(0, (patch + .42 * fleck - .52) * 3.6));
+        const light = .55 + fleck * .86;
+        r = 114 + (r * light - 114) * cover;
+        g = 76 + (g * light - 76) * cover;
+        b = 47 + (b * light - 47) * cover;
+        // fall through to the underlying bark
+      }
       case 'e': { // bark: long uneven scales parted by dark furrows, with fine grain running up them
         const p = (u + 1.1 * noise3(u * .3 + 5, z * .3 + 5, 8)) / 2.5 + 90, q = z / 5.4 + 90, i = Math.floor(p), j = Math.floor(q); let d1 = 9, d2 = 9, id = 0;
         for (let X = i - 1; X <= i + 1; X++) for (let Y = j - 1; Y <= j + 1; Y++) { const k = ((Y & 63) << 6 | X & 63) << 1, h = BARK[k], D = (X + .15 + .7 * h - p) ** 2 + (Y + .15 + .7 * BARK[k + 1] - q) ** 2; if (D < d1) { d2 = d1; d1 = D; id = h; } else if (D < d2) d2 = D; }

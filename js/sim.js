@@ -264,7 +264,7 @@ class Game {
     const p = this.players[b.owner]; if (!b.done || b.q.length >= 6) return 'Queue is full';
     let cost, time, req = {};
     if (k === 'u') { const d = U[id]; cost = d.cost; time = d.time; req = d.req; }
-    else if (k === 'r') { const r = UP[id], l = (p.up[id] || 0); if (l >= r.max || this.blds.some(x => x.owner === b.owner && x.q.some(q => q.k === 'r' && q.id === id))) return 'Already researched'; cost = r.cost[l]; time = r.time * (1 + l * .4); req = r.req || (l ? { tier: 2 } : {}); }
+    else if (k === 'r') { const r = UP[id], l = (p.up[id] || 0); if (!r || r.at !== b.type || (r.f && r.f !== p.f)) return 'Cannot research here'; if (l >= r.max || this.blds.some(x => x.owner === b.owner && x.q.some(q => q.k === 'r' && q.id === id))) return 'Already researched'; cost = r.cost[l]; time = r.time * (1 + l * .4); req = r.req || (l ? { tier: 2 } : {}); }
     else { const t = tierUp(b, p.f); if (!t) return 'Cannot be upgraded further'; if (b.q.some(q => q.k === 't')) return 'Already upgrading'; cost = t.cost; time = t.time; req = b.type !== 'hall' ? {} : b.tier === 1 ? { b: ['barracks'] } : { b: ['smithy'] }; }
     const miss = this.missing(p, req); if (miss.length) return 'Requires ' + miss.join(', ');
     const i = cost.findIndex((c, i) => p.res[i] < c); if (i >= 0) return 'Not enough ' + RES_NAME[i].toLowerCase();
@@ -274,8 +274,8 @@ class Game {
   updateB(b, dt) {
     if (b.owner < 0) return; const p = this.players[b.owner];
     if (!b.done) { b.crew = b.hands || 0; b.hands = 0; b.rate = crewRate(b.crew, b.grow); b.active = b.rate > 0; if (b.active) { const s = dt / b.d.time * b.rate; b.prog += s; b.hp = Math.min(b.mhp, b.hp + b.mhp * .9 * s); if (b.prog >= 1) this.complete(b); } return; }
-    const y = b.tier > 1 && b.d.tiers && b.d.tiers[b.tier - 1]; // an upgraded granary sells its spare grain
-    if (y && y.ore) { b.sold = (b.sold || 0) + dt; if (b.sold >= y.every) { b.sold -= y.every; const n = Math.round(y.ore * p.inc); p.res[0] += n; p.stat.got[0] += n; this.ev('income', b.x, b.y, { owner: b.owner, n }); } }
+    const inc = bldIncome(b, p); // passive resource yield (Market Granary ore, Timber Maw timber)
+    if (inc) { b.sold = (b.sold || 0) + dt; if (b.sold + 1e-6 >= inc.every) { b.sold = Math.max(0, b.sold - inc.every); const n = Math.round(inc.n * p.inc); p.res[inc.r] += n; p.stat.got[inc.r] += n; this.ev('income', b.x, b.y, { owner: b.owner, r: inc.r, n }); } }
     const q = b.q[0];
     if (q) {
       if (q.k === 'u' && !q.paidSup) { if (p.sup + U[q.id].sup > p.cap) { if (!b.warned) { b.warned = true; this.msg(b.owner, p.cap >= 120 ? 'Supply limit reached' : `Need more supply: build a ${bname('farm', p.f)}`, b.x, b.y); } p.capped = this.time; return; } b.warned = false; q.paidSup = true; p.sup += U[q.id].sup; }

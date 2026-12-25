@@ -35,7 +35,7 @@ unit('giant', 'wick', { name: 'Wicker Giant', cls: 'heavy', moves: 3, hp: 370, a
 // ---- Gloamroot
 unit('grubber', 'gloam', { name: 'Grubber', cls: 'worker', hp: 45, dmg: 4, spd: 2.7, cost: [50, 0, 0], time: 12, from: 'hall', key: 'G', desc: 'Gathers, plants structures and mends them.' });
 unit('barkhide', 'gloam', { name: 'Barkhide', cls: 'melee', moves: 4, hp: 92, ar: 1, dmg: 11, cd: 1.15, spd: 2.5, cost: [75, 0, 0], time: 15, from: 'barracks', key: 'B', desc: 'Hunched brawler in living bark plate. Swings a bog-root club studded with bone and gores with its antlers.' });
-unit('quillback', 'gloam', { name: 'Quillback', cls: 'ranged', hp: 62, dmg: 10, cd: 1.35, rng: 4.5, sight: 8, aa: true, proj: 'quill', spd: 2.5, cost: [65, 35, 0], time: 17, from: 'barracks', key: 'Q', req: { b: ['mill'] }, desc: 'Throws its own spines. Can hit flyers.' });
+unit('quillback', 'gloam', { name: 'Quillback', cls: 'ranged', moves: 4, hp: 62, dmg: 10, cd: 1.35, rng: 4.5, sight: 8, aa: true, proj: 'quill', spd: 2.5, cost: [65, 35, 0], time: 17, from: 'barracks', key: 'Q', req: { b: ['mill'] }, desc: 'Hedgehog hunter who hurls crystal-tipped darts, plucks fresh quills off its own back and whirls to loose a spray of them. Can hit flyers.' });
 unit('puffling', 'gloam', { name: 'Puffling', cls: 'bomb', hp: 35, dmg: 75, cd: 1, rng: 1.5, splash: 1.8, spd: 3.7, cost: [45, 30, 0], time: 12, from: 'barracks', key: 'P', req: { b: ['smithy'] }, desc: 'Runs in and bursts. Triple damage to structures.' });
 unit('strider', 'gloam', { name: 'Bogstrider', cls: 'cav', hp: 155, ar: 2, dmg: 16, cd: 1.2, spd: 4, cost: [120, 60, 0], sup: 2, time: 24, from: 'stable', key: 'R', bonus: 'ranged', desc: 'Long-legged lancer beast. +6 damage to ranged units, casters and engines.' });
 unit('bilecap', 'gloam', { name: 'Bilecap', cls: 'siege', hp: 105, dmg: 36, cd: 3.4, rng: 8.5, minr: 2.5, sight: 9, splash: 1.6, poison: 12, proj: 'bile', spd: 1.7, cost: [130, 90, 30], sup: 3, time: 32, from: 'barracks', key: 'C', req: { tier: 2, b: ['smithy'] }, desc: 'Lobs acid in a wide splash that keeps burning. Cannot fire up close or at flyers.' });
@@ -50,8 +50,17 @@ bld('farm', { key: 'F', size: 2, hp: 280, cost: [60, 30, 0], time: 18, sup: 8, n
   // Concord only: yields `ore` every `every` seconds once upgraded
   tiers: [null, { f: 'wick', cost: [60, 40, 0], time: 20, hp: 360, ore: 5, every: 20 }] });
 const tierUp = (b, f) => { const t = b.d.tiers && b.d.tiers[b.tier]; return t && (!t.f || t.f === f) ? t : null; };
+const bldIncome = (b, p) => {
+  const t = b.tier > 1 && b.d.tiers && b.d.tiers[b.tier - 1];
+  if (t && t.ore) return { r: 0, n: t.ore, every: t.every };
+  const inc = b.d.income;
+  if (inc && (!inc.f || inc.f === p.f)) return { r: inc.r, n: inc.n, every: inc.up && p.up[inc.up] ? inc.upEvery : inc.every };
+  return null;
+};
 bld('barracks', { key: 'B', size: 3, hp: 700, cost: [140, 80, 0], time: 36, names: { wick: 'Barracks', gloam: 'Thorn Den' }, desc: 'Trains ground troops and siege engines.' });
-bld('mill', { key: 'M', size: 3, hp: 520, cost: [100, 60, 0], time: 26, drop: 'timber', names: { wick: 'Sawmill', gloam: 'Timber Maw' }, desc: 'Timber drop-off. Unlocks ranged troops and towers.' });
+bld('mill', { key: 'M', size: 3, hp: 520, cost: [100, 60, 0], time: 26, drop: 'timber', names: { wick: 'Sawmill', gloam: 'Timber Maw' }, desc: 'Timber drop-off. Unlocks ranged troops and towers.',
+  gdesc: 'Timber drop-off. Automatically generates 10 timber every 22 seconds. Unlocks ranged troops and towers.',
+  income: { f: 'gloam', r: 1, n: 10, every: 22, up: 'maw', upEvery: 14 } });
 bld('smithy', { key: 'K', size: 3, hp: 620, cost: [130, 90, 0], time: 32, names: { wick: 'Foundry', gloam: 'Amber Kiln' }, desc: 'Researches weapons and armor.' });
 bld('tower', { key: 'T', size: 2, hp: 380, cost: [90, 60, 0], time: 26, sight: 10, rng: 7, dmg: 13, cd: 1.1, aa: true, proj: 'bolt', req: { b: ['mill'] }, names: { wick: ['Bolt Tower', 'Watchtower'], gloam: 'Spit Spire' }, desc: 'Shoots ground and air. Sees far.',
   wdesc: 'Shoots ground and air. Upgrade to a fortified Watchtower that fires two arrows per volley.',
@@ -70,6 +79,7 @@ up('armor', { at: 'smithy', key: 'R', max: 2, name: 'Plate and bark', desc: '+1 
 up('ranged', { at: 'mill', key: 'R', max: 2, name: 'Keen points', desc: '+2 damage to ranged troops, flyers, towers and town halls per level.', cost: [[100, 80, 0], [170, 140, 30]], time: 40 });
 up('range', { at: 'mill', key: 'L', f: 'wick', name: 'Long lenses', desc: 'Crossbowmen, Bolt Towers and town halls gain +1 range.', cost: [[140, 120, 20]], time: 45, req: { tier: 2 } });
 up('regen', { at: 'mill', key: 'H', f: 'gloam', name: 'Heartwood', desc: 'All Gloamroot troops slowly regrow health.', cost: [[140, 120, 20]], time: 45, req: { tier: 2 } });
+up('maw', { at: 'mill', key: 'M', f: 'gloam', name: 'Ravenous Maw', desc: 'Timber Maws generate 10 timber every 14 seconds instead of every 22.', cost: [[80, 50, 0]], time: 25 });
 up('aegis', { at: 'sanctum', key: 'E', f: 'wick', name: 'Study Aegis', desc: 'Mage Basket Makers learn Aegis.', cost: [[100, 0, 40]], time: 35 });
 up('flare', { at: 'sanctum', key: 'T', f: 'wick', name: 'Study Sunflare', desc: 'Mage Basket Makers learn Sunflare.', cost: [[130, 0, 70]], time: 45, req: { tier: 3 } });
 up('rot', { at: 'sanctum', key: 'E', f: 'gloam', name: 'Study Rot Cloud', desc: 'Mire Seers learn Rot Cloud.', cost: [[100, 0, 40]], time: 35 });

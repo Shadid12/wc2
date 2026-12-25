@@ -1,8 +1,8 @@
 // Gloamroot Grubber: plump mushroom-folk worker in a player-coloured spotted cap,
 // brass-rimmed green goggles, wrapped teal cowl and buttoned coat, wielding a
-// carved three-tined bog-fork in the left glove and a root-dibble pin in the right.
+// carved bog-fork and root-dibble, or a two-handed splitting axe for timber.
 const Grubber = (() => {
-  const { add, sub, mix, norm, cross, cols, mul, euler, reach, track, copy, clamp, bump } = Swordsman.kit;
+  const { add, sub, mix, norm, cross, cols, mul, euler, reach, track, copy, clamp, bump, plate } = Swordsman.kit;
   const { sin, cos, PI, max, min, abs } = Math, TAU = 2 * PI;
 
   const FRAMES = { i: 36, w: 16, k: 18, d: 26 }, STRIDE = 5.5, IDLE_T = 6.8;
@@ -85,16 +85,26 @@ const Grubber = (() => {
     return o;
   }
 
-  // Working and combat strokes (contact lands at t = .5). The chin and cap stay lifted
-  // through forward leans so the goggles and extended fork read clearly from above:
+  // Lift beside the wide brim, then straighten the swing over the log. The lower
+  // glove anchors the haft; the upper glove slides down as the blade accelerates.
+  const axeReady = {
+    ...rest, lf: [-2.4, -3.6, 1.5, 0], rf: [3.1, 3.6, 1.5, 0], dibble: 0,
+    right: [6.8, .3, 12.2], swing: [.83, .66], slide: 4.6,
+  };
+
+  // Working and combat strokes (contact lands at t = .5):
   // 0 harvest timber, 1 cultivate/grow structure, 2 bog-fork jab, 3 spore-gall mend.
   const work = [
     [[0, {}],
-      [.16, { hip: [-.8, 0, 7.7], body: [-.28, .14, 0], face: [-.1, -.22, 0], left: [4.2, -6.8, 13], right: [6.8, 2.2, 11.4], shaft: [.64, -.38, .72], dibble: 0 }],
-      [.34, { hip: [-1.3, -.6, 9.3], body: [-.48, -.18, -.1], face: [-.16, -.28, .1], left: [2.8, -8.6, 18.4], shaft: [.2, -.78, .6], right: [5.8, -1, 15.4], grip: .85, rf: [3, 3, 3, -.22], brim: [-.34, .14], dibble: 0 }],
-      [.5, { hip: [2.5, 0, 7], body: [.26, .42, 0], face: [.06, -.12, 0], left: [12.4, -1.6, 12.2], shaft: [1, .08, -.22], grip: 1, rf: [4.5, 3, 1.5, 0], lf: [-2.2, -3, 2, .24], brim: [-.22, -.08], flutter: 2.2, dibble: 0 }, true],
-      [.61, { hip: [2.8, 0, 6.6], body: [.34, .48, 0], face: [.08, -.08, 0], left: [12.8, -.8, 11.3], shaft: [1, .04, -.3], grip: 1, rf: [4.5, 3, 1.5, 0], lf: [-2.2, -3, 2, .24], brim: [-.18, 0], dibble: 0 }],
-      [.8, { hip: [-.3, 0, 8], body: [0, .1, 0], face: [0, -.18, 0], left: [7.2, -3.4, 10.4], shaft: [.92, -.12, .24], right: [6.6, 3.2, 10.2], grip: .55, rf: [2, 3, 2.3, .14], dibble: .3 }],
+      [.12, { hip: [-.65, .2, 7.6], body: [-.28, .1, 0], right: [7, -1.1, 13.6], swing: [1.12, .84], slide: 5.2, brim: [-.16, .12] }],
+      [.27, { hip: [-1.15, .4, 8.9], body: [-.56, -.14, -.1], face: [-.14, -.25, .1], right: [6.8, -3.6, 17.4], swing: [1.73, .94], slide: 5.9, brim: [-.32, .21] }],
+      [.33, { hip: [-1.1, .35, 9.15], body: [-.58, -.17, -.12], face: [-.12, -.24, .1], right: [6.4, -4.1, 18.5], swing: [1.96, .96], slide: 5.6, brim: [-.36, .18] }],
+      [.39, { hip: [.1, .25, 8.7], body: [-.24, .04, -.09], face: [-.04, -.22, .05], right: [8.2, -3, 18.1], swing: [1.62, .85], slide: 4.7, brim: [-.37, .1], flutter: 1.3 }],
+      [.445, { hip: [.8, .15, 7.85], body: [.08, .14, -.03], face: [0, -.16, 0], right: [8.7, -1.3, 16.4], swing: [1.04, .56], slide: 3.9, brim: [-.31, -.06], flutter: 2 }],
+      [.5, { hip: [1.25, .1, 6.75], body: [.24, .25, .04], face: [.02, -.08, -.06], right: [7.8, .2, 13.8], swing: [.31, .1], slide: 3.55, brim: [-.2, -.12], flutter: 2.6 }, true],
+      [.56, { hip: [1.5, .15, 6.3], body: [.29, .3, .06], face: [.04, -.02, -.08], right: [7.9, .45, 12.9], swing: [.24, .02], slide: 3.55, brim: [-.09, -.11], flutter: 1.7 }],
+      [.64, { hip: [1.25, .1, 6.8], body: [.22, .26, .03], face: [0, -.1, -.03], right: [7.65, .5, 13.3], swing: [.27, .08], slide: 3.6, brim: [-.24, -.02], flutter: .3 }],
+      [.8, { hip: [.45, 0, 7.65], body: [.06, .15, 0], face: [0, -.16, 0], right: [6.75, .65, 12.4], swing: [.62, .47], slide: 4.1, brim: [-.28, .04] }],
       [1, {}]],
     [[0, {}],
       [.22, { hip: [-.6, 0, 8.9], body: [-.3, .04, 0], face: [-.1, -.14, 0], left: [4.2, -7.8, 15.6], shaft: [.9, -.46, .4], right: [5.4, 4.8, 13.4], dibble: 0 }],
@@ -116,7 +126,7 @@ const Grubber = (() => {
       [.66, { hip: [1.9, 0, 6.9], body: [-.38, .38, .05], right: [13.6, 2.1, 10.4], left: [1.2, -7.9, 9.2], face: [-.16, -.06, 0], brim: [-.2, .04], rf: [4.1, 3, 1.5, 0], spore: .75, dibble: 1 }],
       [.84, { hip: [.7, 0, 7.6], body: [-.18, .2, 0], right: [7.4, 4.9, 9.4], face: [0, -.14, 0], rf: [2.2, 3, 2.1, .1], spore: .18, dibble: 1 }],
       [1, {}]],
-  ].map(keys => track(rest, keys));
+  ].map((keys, i) => track(i === 0 ? axeReady : rest, keys));
 
   // Two directional falls: thrown forward onto the belly or knocked backward off the heels.
   // Both send the oversized cap rolling clear of the stipe head and the bog-fork clattering loose.
@@ -266,6 +276,35 @@ const Grubber = (() => {
     }
   }
 
+  // Local x runs up the handle, y points toward the cutting edge.
+  function axe(m, o, reverse) {
+    // Swap shoulders on westward swings to keep the blade clear of the cap.
+    if (reverse) {
+      o.swing[1] *= -1; o.right[1] *= -1; o.hip[1] *= -1;
+      for (const angles of [o.body, o.face]) { angles[0] *= -1; angles[2] *= -1; }
+      o.brim[1] *= -1;
+      [o.lf[0], o.rf[0]] = [o.rf[0], o.lf[0]];
+    }
+    const [lift, cant] = o.swing;
+    const shaft = [cos(lift), -sin(lift) * sin(cant), sin(lift) * cos(cant)];
+    const edge = [sin(lift), cos(lift) * sin(cant), -cos(lift) * cos(cant)];
+    const R = cols(shaft, edge, cross(shaft, edge));
+    m.frame(R, o.right);
+    m.cyl(-2.7, 0, 0, 12, 0, 0, .93, .78, '#ba7843', 'o');
+    m.cyl(-2.9, 0, 0, 1.7, 0, 0, 1.12, 1, '#673920');
+    m.cyl(-3.4, 0, 0, -2.5, 0, 0, 1.4, 1.18, gold, 'm');
+    m.frame(R, add(o.right, shaft, 1.2));
+    m.cyl(6.5, 0, 0, 7.5, 0, 0, 1.28, 1.3, gold, 'm');
+    // Blunt poll, flared blue-steel cheek and curved, freshly honed bevel.
+    m.box(8.9, -.6, 0, 1.85, 1.75, 1.37, '#526579', 'm');
+    plate(m, [[7.1, .7], [10.7, .7], [11.9, 3.8], [5.3, 3.8]], 1.05, '#91b7bd');
+    plate(m, [[5.4, 3.65], [11.85, 3.65], [12.65, 4.7], [10.4, 5.45], [7.1, 5.45], [4.55, 4.7]], .72, '#effff1');
+    m.cyl(8.9, -.3, -1.52, 8.9, -.3, 1.52, .87, .87, gold, 'm');
+    const upper = add(o.right, shaft, o.slide);
+    if (reverse) { o.left = o.right; o.right = upper; }
+    else o.left = upper;
+  }
+
   // Weathered bog-wood three-tined digging fork from the concept art:
   // rough flared paddle butt, curved U-yoke with outer root barbs, two slender side
   // prongs, and a wide flat central blade stamped with two circular ring-holes.
@@ -347,6 +386,7 @@ const Grubber = (() => {
   function draw(m, p) {
     const act = p.act || 'idle', n = p.n || 0, t = p.act ? (p.t || 0) : 0, carry = p.carry ?? null;
     const dying = act === 'fall', o = dying ? falls[n](t) : act === 'work' ? work[n](t) : stroll(t, act === 'walk', carry != null);
+    if (o.swing) axe(m, o, p.reverse);
     const R = euler(...o.body), H = euler(...o.face), head = at(o.hip, R, [.95, 0, 12.1]);
     const dir = norm(o.shaft), other = mix(o.right, add(o.left, dir, -4.4), o.grip);
     leg(m, o.hip, o.lf, -1, R); leg(m, o.hip, o.rf, 1, R);
@@ -356,7 +396,8 @@ const Grubber = (() => {
     if (carry != null && !dying) cargo(m, o, carry);
     const brim = at(head, H, [-.55, 0, 3.85]), B = compose(H, euler(0, ...o.brim));
     if (!dying) {
-      cap(m, B, brim); fork(m, o.left, dir);
+      cap(m, B, brim);
+      if (!o.swing) fork(m, o.left, dir);
       if (act === 'idle' && carry == null) idleLife(m, o, head);
     } else {
       const F = FALLS[n], sign = n ? -1 : 1;

@@ -9,7 +9,7 @@ const View = (() => {
   // Combos flow from one move into the next; against walls they favour heavy chops and cleaves
   const WF = { i: 30, w: 12, k: 16, d: 16 }, FALL_T = [1.3, 1.1], LIE = 7, b36 = n => n.toString(36);
   const COMBO = [0, 1, 2, 3, 1, 2, 0, 3, 0, 2], COMBO_B = [0, 0, 1, 0, 2];
-  const rigOf = type => type === 'kite' ? StormKite : type === 'swordsman' ? Swordsman : type === 'crossbowman' ? Crossbowman : type === 'knight' ? Knight : type === 'thumper' ? Thumper : type === 'giant' ? WickerGiant : type === 'weaver' ? BasketMage : type === 'tinker' ? HarvesterFall : type === 'barkhide' ? Barkhide : type === 'grubber' ? Grubber : Warrior, fallT = co => (rigOf(co.type).FALL_T || FALL_T)[co.n], wfOf = type => rigOf(type).FRAMES || WF;
+  const rigOf = type => type === 'kite' ? StormKite : type === 'swordsman' ? Swordsman : type === 'crossbowman' ? Crossbowman : type === 'knight' ? Knight : type === 'thumper' ? Thumper : type === 'giant' ? WickerGiant : type === 'weaver' ? BasketMage : type === 'tinker' ? HarvesterFall : type === 'barkhide' ? Barkhide : type === 'grubber' ? Grubber : type === 'quillback' ? Quillback : Warrior, fallT = co => (rigOf(co.type).FALL_T || FALL_T)[co.n], wfOf = type => rigOf(type).FRAMES || WF;
   const moveOf = u => { const R = rigOf(u.type), cb = R.COMBO_B || COMBO_B, c = R.COMBO || COMBO; if (u.spelled && R.CAST) return R.CAST; if (u.vsAir && R.COMBO_A) return R.COMBO_A[u.combo % R.COMBO_A.length]; return u.vsB ? cb[u.combo % cb.length] : c[u.combo % c.length]; };
   // The simulation frees a fighter soon after the blow lands. Spread the follow-through over the whole
   // cooldown instead, so the weapon is drawn back under its own weight rather than freezing between blows.
@@ -38,7 +38,16 @@ const View = (() => {
   const HF = [18, 14, 12], strides = 10, breaths = [0, 1, 2, 1, 0, 3, 4, 3];
   const toolOf = u => { const t = u.order && u.order.t; return t === 'harvest' ? 0 : t === 'construct' || t === 'repair' ? 1 : 2; };
   const grubberJob = u => { const t = u.order && u.order.t; return t === 'harvest' ? 0 : t === 'construct' ? 1 : t === 'repair' ? 3 : 2; };
-  const strokeAt = u => u.work < (toolOf(u) === 0 ? .9 : .8) ? u.atk * .5 : (u.atk + .5) % 1;
+  function strokeAt(u) {
+    const timber = toolOf(u) === 0;
+    if (timber && u.type === 'grubber') {
+      // Spend the extra time on the first lift, keeping the downswing at full speed.
+      if (u.work < .9) return u.atk * u.atk * .5;
+      // The last chop switches directly to hauling. Land the axe on the final work tick.
+      if (u.work >= 3.6 - DT) return .5;
+    }
+    return u.work < (timber ? .9 : .8) ? u.atk * .5 : (u.atk + .5) % 1;
+  }
   function harvesterFrame(u, time, cargo) {
     if (u.atk >= 0 && !u.moving) {
       const tool = toolOf(u), phase = tool === 2 ? u.atk : strokeAt(u);
@@ -50,16 +59,16 @@ const View = (() => {
   function grubberFrame(u, time, cargo) {
     const F = Grubber.FRAMES;
     if (u.atk >= 0 && !u.moving) {
-      const job = grubberJob(u), phase = job === 2 ? u.atk : u.work < (job === 0 ? .9 : .8) ? u.atk * .5 : (u.atk + .5) % 1;
+      const job = grubberJob(u), phase = job === 2 ? u.atk : strokeAt(u);
       return 'k' + job + b36(Math.min(F.k - 1, phase * F.k | 0));
     }
     if (u.moving) return 'w' + cargo + b36(Math.floor((u.anim / (Grubber.STRIDE * 4 * grow(u.d)) + u.id * .37) * F.w) % F.w);
     return 'i' + cargo + b36(Math.floor((time / Grubber.IDLE_T + u.id * .37) * F.i) % F.i);
   }
-  function poseOf(f, d) {
+  function poseOf(f, d, dir) {
     if (d.id === 'grubber') {
       const F = Grubber.FRAMES, n = parseInt(f[f.length - 1], 36);
-      if (f[0] === 'k') return { act: 'work', n: +f[1], t: n / F.k, carry: null };
+      if (f[0] === 'k') return { act: 'work', n: +f[1], t: n / F.k, carry: null, reverse: dir >= 3 && dir <= 5 };
       if (f[0] === 'd') return { act: 'fall', n: +f[1], t: n / (F.d - 1), carry: null };
       return { act: f[0] === 'w' ? 'walk' : 'idle', t: n / F[f[0]], carry: f.length > 2 ? +f[1] : null };
     }
@@ -77,8 +86,8 @@ const View = (() => {
   }
   const unitKey = (type, color, dir, female) => type + (female ? ':f' : '') + color + dir;
   function unitSprite(type, color, dir, frame, female = false) {
-    const k = unitKey(type, color, dir, female) + frame; let s = sprites.get(k); if (s) return s; const d = U[type], g = grow(d), b = type === 'weaver' ? (frame[0] === 'd' ? [-56, -54, 62, 48] : [-38, -48, 52, 36]) : type === 'giant' ? (frame[0] === 'd' ? [-78, -90, 104, 88] : frame[0] === 'k' ? [-66, -98, 102, 72] : [-52, -72, 90, 56]) : big(d) ? [-50, -70, 78, 40] : type === 'knight' ? (frame[0] === 'd' ? [-72, -84, 92, 62] : [-52, -82, 84, 48]) : d.cls === 'cav' ? [-46, -64, 70, 40] : type === 'swordsman' ? [-56, -64, 74, 50] : type === 'crossbowman' ? [-56, -56, 66, 52] : type === 'barkhide' ? (frame[0] === 'd' ? [-62, -66, 76, 62] : [-48, -56, 66, 48]) : type === 'grubber' ? (frame[0] === 'd' ? [-58, -58, 68, 54] : [-44, -54, 62, 42]) : d.moves ? [-46, -56, 64, 46] : d.tools && frame[0] === 'd' ? [-54, -56, 64, 48] : [-40, -52, 60, 38];
-    const m = new R3.Model(), pose = M[type](m, { ...poseOf(frame, d), female });
+    const k = unitKey(type, color, dir, female) + frame; let s = sprites.get(k); if (s) return s; const d = U[type], g = grow(d), b = type === 'weaver' ? (frame[0] === 'd' ? [-56, -54, 62, 48] : [-38, -48, 52, 36]) : type === 'giant' ? (frame[0] === 'd' ? [-78, -90, 104, 88] : frame[0] === 'k' ? [-66, -98, 102, 72] : [-52, -72, 90, 56]) : big(d) ? [-50, -70, 78, 40] : type === 'knight' ? (frame[0] === 'd' ? [-72, -84, 92, 62] : [-52, -82, 84, 48]) : d.cls === 'cav' ? [-46, -64, 70, 40] : type === 'swordsman' ? [-56, -64, 74, 50] : type === 'crossbowman' ? [-56, -56, 66, 52] : type === 'barkhide' ? (frame[0] === 'd' ? [-62, -66, 76, 62] : [-48, -56, 66, 48]) : type === 'quillback' ? (frame[0] === 'd' ? [-60, -58, 68, 54] : [-46, -60, 60, 44]) : type === 'grubber' ? (frame[0] === 'd' ? [-58, -58, 68, 54] : [-44, -54, 62, 42]) : d.moves ? [-46, -56, 64, 46] : d.tools && frame[0] === 'd' ? [-54, -56, 64, 48] : [-40, -52, 60, 38];
+    const m = new R3.Model(), pose = M[type](m, { ...poseOf(frame, d, dir), female });
     const box = type === 'kite' ? (frame[0] === 'd' ? [-62, -105, 62, 57] : [-50, -68, 50, 43]) : b;
     const yaw = dir * Math.PI / 4, c = R3.render(m, { yaw, box, scale: SS * g, team: TEAM_COLORS[color], shadow: !d.air, crop: true });
     s = { c: c.c, x: box[0] * g + c.px / SS, y: box[1] * g + c.py / SS, w: c.w / SS, h: c.h / SS };
@@ -99,25 +108,24 @@ const View = (() => {
     let s = sprites.get(k); if (s) return s;
     const m = new R3.Model(), any = BM.any[type], size = B[type] ? B[type].size : tier;
     if (any) any(m, tier); else BM[f][type](m, tier, true, stage);
-    const h = size * 16, b = [-h - 14, -h - 64, h + (f === 'wick' && WickTown[type] ? (type === 'barracks' ? 76 : 58) : 34), h + 10];
+    const h = size * 16, town = townFor(f, type), b = town?.box || [-h - 14, -h - 64, h + (town ? (type === 'barracks' ? 76 : 58) : 34), h + 10];
     const c = R3.render(m, { box: b, scale: SS, team: TEAM_COLORS[color] || TEAM_COLORS[0] }); s = { c, x: b[0], y: b[1], w: b[2] - b[0], h: b[3] - b[1] }; sprites.set(k, s); return s;
   }
-  // Moving pieces of Concord buildings: small looping sprites laid over the still building
-  const living = b => WickTown[b.type] && b.owner >= 0 && G.players[b.owner].f === 'wick';
+  // Moving pieces of buildings: small looping sprites laid over the still building
+  const townFor = (f, type) => f === 'wick' ? WickTown[type] : f === 'gloam' && type === 'hall' ? GloamHall : null;
   function partSprite(p, tier, color, n) {
     const k = 'a' + (p.of ? p.of + p.id : p.id + tier) + ':' + color + ':' + n; let s = sprites.get(k); if (s) return s; const m = new R3.Model(), b = p.box(tier); p.build(m, tier, n / p.n);
     const c = R3.render(m, { box: b, scale: SS, team: TEAM_COLORS[color], shadow: !!p.shadow, crop: true }); s = { c: c.c, x: b[0] + c.px / SS, y: b[1] + c.py / SS, w: c.w / SS, h: c.h / SS }; sprites.set(k, s); return s;
   }
   // Fires and lamps are out while a building is only remembered through the fog
-  function townLife(c, type, x, y, tier, color, time, lit, busy = false, seed = 0, building) {
-    const W = WickTown[type];
+  function townLife(c, W, x, y, tier, color, time, lit, busy = false, seed = 0, building) {
     for (const p of W.parts(tier)) {
       const frame = !lit || (p.busy && !busy) ? 0 : p.frame ? p.frame(building) : Math.floor(time * p.fps) % p.n;
       const s = partSprite(p, tier, color, frame);
       c.drawImage(s.c, x + s.x, y + s.y, s.w, s.h);
     }
     if (!lit) return;
-    if (W.effects) W.effects(c, x, y, time);
+    if (W.effects) W.effects(c, x, y, time, tier, busy);
     const fires = W.fires ? W.fires(tier) : W.FIRES;
     fires.forEach(([fx, fy, h = 10, boost = 0], i) => Fire.hearth(c, x + fx, y + fy - .5, h + (busy ? boost : 0), i * 7 + 3 + seed));
     W.LANTERNS.forEach(([lx, ly, lz], i) => Fire.lamp(c, x + lx, y + ly - lz * .75, 13, .5, i * 5 + 1 + seed));
@@ -131,11 +139,18 @@ const View = (() => {
   // Splitting happens beside the tree, on open ground turned toward the viewer, so the block is not lost under leaves
   const openAt = (x, y) => x >= 0 && y >= 0 && x < G.n && y < G.n && G.terr[y * G.n + x] < 2;
   function splitDir(u) { for (const d of [1, 3, 0, 4, 2]) { const a = d * Math.PI / 4, x = (u.x + Math.cos(a) * 24) / TILE | 0, y = (u.y + Math.sin(a) * 24) / TILE | 0; if (openAt(x, y) && openAt(x, y + 1) && !G.blds.some(b => x >= b.tx && y >= b.ty && x < b.tx + b.size && y < b.ty + b.size)) return d; } return u.dir; }
-  const blockAt = u => { const a = splitDir(u) * Math.PI / 4; return [u.x + Math.cos(a) * 20, u.y + Math.sin(a) * 20]; };
-  function setOut(u) { const [x, y] = blockAt(u), dir = splitDir(u), a = dir * Math.PI / 4; blocks.set(u.id, { x, y, ux: u.x, uy: u.y, ca: Math.cos(a), sa: Math.sin(a), dir, ph: strokeAt(u), n: Math.max(0, Math.min(3, ((u.work || 0) - .45) / .9 | 0)), t: 0 }); }
+  const splitsLogs = u => u.d.tools || u.type === 'grubber';
+  function blockAt(u, dir = splitDir(u)) {
+    const a = dir * Math.PI / 4, reach = u.type === 'grubber' ? 24 : 20;
+    return [u.x + Math.cos(a) * reach, u.y + Math.sin(a) * reach];
+  }
+  function setOut(u, dir) {
+    const [x, y] = blockAt(u, dir), a = dir * Math.PI / 4;
+    blocks.set(u.id, { x, y, ux: u.x, uy: u.y, ca: Math.cos(a), sa: Math.sin(a), dir, ph: strokeAt(u), n: Math.max(0, Math.min(3, ((u.work || 0) - .45) / .9 | 0)), basket: !!u.d.tools, t: 0 });
+  }
   function putBlocks(L, on) {
     for (const [id, q] of blocks) { if (!on(q.x, q.y)) continue; let ph = q.ph; if (q.t > .05) ph = ph > .38 ? Math.min(.99, Math.max(ph, .5) + q.t / .9) : 0; const st = ph < .5 ? 0 : ph < .57 ? 1 : ph < .66 ? 2 : ph < .77 ? 3 : 4, al = Math.min(1, (2 - q.t) / .8); L.push({ s: prop('block', st, q.dir), x: q.x, y: q.y, k: q.y, al });
-      if (q.t < .05) { const px = q.ux + q.ca * 12 - q.sa * 25, py = q.uy + q.sa * 12 + q.ca * 25, bx = q.ux - q.ca * 5 + q.sa * 21, by = q.uy - q.sa * 5 - q.ca * 21; if (q.n) L.push({ s: prop('pile', q.n), x: px, y: py, k: py }); L.push({ s: prop('basket'), x: bx, y: by, k: by }); } }
+      if (q.t < .05) { const px = q.ux + q.ca * 12 - q.sa * 25, py = q.uy + q.sa * 12 + q.ca * 25, bx = q.ux - q.ca * 5 + q.sa * 21, by = q.uy - q.sa * 5 - q.ca * 21; if (q.n) L.push({ s: prop('pile', q.n), x: px, y: py, k: py }); if (q.basket) L.push({ s: prop('basket'), x: bx, y: by, k: by }); } }
   }
   function splinter(x, y) { for (let i = 0; i < 9 && chips.length < 260; i++) { const a = Math.random() * 6.28, v = 24 + Math.random() * 46; chips.push({ x, y, z: 11 + Math.random() * 5, vx: Math.cos(a) * v, vy: Math.sin(a) * v * .8, vz: 40 + Math.random() * 70, a: Math.random() * 6.28, w: (Math.random() - .5) * 22, l: 1.1 + Math.random() * 2, h: .45 + Math.random() * .5, t: 0, c: ['#e9c891', '#d3a466', '#8a5e3a'][Math.random() * 3 | 0] }); } }
   function stepChips(dt) { for (const [id, q] of blocks) if ((q.t += dt) > 2) blocks.delete(id); for (let i = chips.length; i--;) { const p = chips[i]; p.t += dt; if (p.t > 5) { chips[i] = chips[chips.length - 1]; chips.pop(); continue; } if (p.z <= 0 && p.vz <= 0) continue; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.vz -= 330 * dt; p.a += p.w * dt; if (p.z <= 0) { p.z = 0; if (p.vz < -60) { p.vz *= -.28; p.vx *= .4; p.vy *= .4; p.w *= .4; } else p.vz = 0; } } }
@@ -148,15 +163,18 @@ const View = (() => {
       M[id](m, { w: 0, a: -1, t: .2, carry: null, female });
       const c = U[id].cls, r = big(U[id]) ? 27 : c === 'cav' ? 25 : c === 'scout' || c === 'bomb' ? 14 : 15;
       const y = big(U[id]) ? -14 : c === 'cav' ? -20 : c === 'scout' || c === 'bomb' ? -10 : -14;
-      o = id === 'weaver' ? { portrait: true, yaw: 1.2, box: [-14, -38, 14, -10] } : id === 'giant' ? { portrait: true, yaw: 1.2, box: [-24, -74, 24, -26] } : id === 'thumper' ? { portrait: true, yaw: 1.16, box: [-28, -43, 26, 11] } : U[id].tools ? { portrait: true, yaw: 1.19, box: [-9, -29, 11, -9] } : id === 'swordsman' ? { portrait: true, yaw: 1.02, box: [-15.5, -39, 13.5, -11.5] } : id === 'knight' ? { portrait: true, yaw: .72, box: [-21, -58, 27, -10] } : id === 'crossbowman' ? { portrait: true, yaw: 1.05, box: [-9.5, -34, 9.5, -15] } : id === 'barkhide' ? { portrait: true, yaw: 1.32, box: [-13, -37, 15, -9] } : id === 'grubber' ? { portrait: true, yaw: 1.08, box: [-13.8, -33.8, 13.8, -6.2] } : U[id].moves ? { portrait: true, yaw: 1.12, box: [-12, -35, 14, -9] } : { yaw: .75, box: [-r + 1, y - r, r + 1, y + r] };
-    } else { (BM.any[id] || BM[f][id])(m, tier); const h = B[id].size * 16 + 8, up = id === 'tower' ? 18 : id === 'hall' ? 30 : 14; o = { box: (f === 'wick' && WickTown[id]?.iconBox) || [-h, -h - up, h + 2, h - up + 2] }; }
+      o = id === 'weaver' ? { portrait: true, yaw: 1.2, box: [-14, -38, 14, -10] } : id === 'giant' ? { portrait: true, yaw: 1.2, box: [-24, -74, 24, -26] } : id === 'thumper' ? { portrait: true, yaw: 1.16, box: [-28, -43, 26, 11] } : U[id].tools ? { portrait: true, yaw: 1.19, box: [-9, -29, 11, -9] } : id === 'swordsman' ? { portrait: true, yaw: 1.02, box: [-15.5, -39, 13.5, -11.5] } : id === 'knight' ? { portrait: true, yaw: .72, box: [-21, -58, 27, -10] } : id === 'crossbowman' ? { portrait: true, yaw: 1.05, box: [-9.5, -34, 9.5, -15] } : id === 'barkhide' ? { portrait: true, yaw: 1.32, box: [-13, -37, 15, -9] } : id === 'quillback' ? { portrait: true, yaw: 1.02, box: [-13.5, -33.5, 11.5, -8.5] } : id === 'grubber' ? { portrait: true, yaw: 1.08, box: [-13.8, -33.8, 13.8, -6.2] } : U[id].moves ? { portrait: true, yaw: 1.12, box: [-12, -35, 14, -9] } : { yaw: .75, box: [-r + 1, y - r, r + 1, y + r] };
+    } else { (BM.any[id] || BM[f][id])(m, tier); const h = B[id].size * 16 + 8, up = id === 'tower' ? 18 : id === 'hall' ? 30 : 14; o = { box: townFor(f, id)?.iconBox || [-h, -h - up, h + 2, h - up + 2] }; }
     if (id === 'kite') o = { yaw: .99, box: [-39, -56, 37, 20] };
     o.scale = 88 / (o.box[2] - o.box[0]); o.team = TEAM_COLORS[color] || TEAM_COLORS[0]; o.shadow = false; o.canvas = true; const url = R3.render(m, o).toDataURL(); icons.set(k, url); return url;
   }
   function prewarm(g) { // most needed sprites first; the rest trickle in while you play
     const must = Fire.prep(), later = []; const seen = new Set();
     for (const p of g.players) { const key = p.f + p.color; if (seen.has(key)) continue; seen.add(key); const F = FACTIONS[p.f]; for (const b of Object.keys(BM[p.f])) must.push(() => bldSprite(b, p.f, p.color)); if (p.f === 'wick') later.push(() => bldSprite('farm', p.f, p.color, 2)); later.push(() => bldSprite('hall', p.f, p.color, 2), () => bldSprite('hall', p.f, p.color, 3));
-      if (p.f === 'wick') for (const t of [1, 2, 3]) for (const q of WickHall.parts(t)) for (let i = 0; i < q.n; i++) (t === 1 ? must : later).push(() => partSprite(q, t, p.color, i));
+      for (const t of [1, 2, 3]) for (const q of townFor(p.f, 'hall').parts(t)) {
+        if (q.of && t > 1) continue; // shared by every tier
+        for (let i = 0; i < q.n; i++) (t === 1 ? must : later).push(() => partSprite(q, t, p.color, i));
+      }
       if (p.f === 'wick') {
         later.push(() => bldSprite('tower', p.f, p.color, 2));
         const hoists = new Set();
@@ -288,20 +306,32 @@ const View = (() => {
     puff(x, y, 22, 11, [TEAM_COLORS[color][0], '#faecc2', '#cfd98a'], 54, 1.1, 1.5, 28, 12);
     if (e.load !== undefined) puff(x - ca * 9, y - sa * 9, 20, 10, [['#ea7725', '#ffb534'], ['#8e5733', '#ffd290'], ['#31beaf', '#4ae4ce']][e.load], 48, .8, 2.4, 44, 110);
   }
+  // A Quillback bleeds, and sheds broken quills, moss and spores
+  function quillbackDies(e) {
+    const { x, y } = e, a = e.dir * Math.PI / 4, way = e.from ?? a + (Math.random() < .5 ? 0 : Math.PI), n = Math.cos(way - a) > 0 ? 0 : 1, color = G.players[e.owner].color, F = Quillback.FALLS[n], gr = grow(U[e.unit]), [f, s] = F.pool, ca = Math.cos(a), sa = Math.sin(a), co = { n, key: unitKey(e.unit, color, e.dir), type: e.unit, color, dir: e.dir, x, y, t: 0, life: LIE };
+    co.gore = wound(x, y, 16, way, [x + (f * ca - s * sa) * gr, y + (f * sa + s * ca) * gr], fallT(co) * F.thud); corpses.push(co);
+    puff(x, y, 22, 12, ['#8d6c47', '#dfcda4', '#6f5236'], 72, .65, 1.5, 50, 140); puff(x, y, 28, 7, [TEAM_COLORS[color][0], '#7c9034', '#eadfc2'], 34, 1.2, 1.3, 24, 10);
+  }
   function event(e) {
     const x = e.x, y = e.y; switch (e.type) {
-      case 'hit': puff(x, y, 14, e.heavy ? 8 : 4, ['#fff1c4', '#e8c27a'], 60, .25, 1.8); break; case 'tick': if (e.kind === 'thorn') { puff(x, y, 14, 7, ['#ffb14a', '#ffe39a', '#8a5e3a', '#6f9440'], 62, .36, 1.7, 34, 90); fx.push({ k: 'ring', x, y: y - 10, t: 0, l: .22, r: 14, c: '255,190,90' }); break; } puff(x, y, 12, 3, '#efe2c0', 40, .22, 1.5); break;
-      case 'chop': { const w = e.u && G.get(e.u); if (w && w.d.tools) { splinter(...blockAt(w)); break; } } puff(x, y, 12, 3, ['#b98a55', '#7a5a38'], 34, .45, 1.8); break; case 'fell': stumps.add(e.i); puff(x, y, 20, 16, THEMES[theme].leaf, 50, .8, 3); break;
+      case 'hit': puff(x, y, 14, e.heavy ? 8 : 4, ['#fff1c4', '#e8c27a'], 60, .25, 1.8); break; case 'tick': if (e.kind === 'thorn') { puff(x, y, 14, 7, ['#ffb14a', '#ffe39a', '#8a5e3a', '#6f9440'], 62, .36, 1.7, 34, 90); fx.push({ k: 'ring', x, y: y - 10, t: 0, l: .22, r: 14, c: '255,190,90' }); break; } if (e.kind === 'quill') { puff(x, y, 13, 6, ['#dfcda4', '#8d6c47', '#fff6dc'], 58, .3, 1.4, 30, 110); break; } puff(x, y, 12, 3, '#efe2c0', 40, .22, 1.5); break;
+      case 'chop': {
+        const w = e.u && G.get(e.u);
+        if (w && splitsLogs(w)) splinter(...blockAt(w));
+        else puff(x, y, 12, 3, ['#b98a55', '#7a5a38'], 34, .45, 1.8);
+        break;
+      }
+      case 'fell': stumps.add(e.i); puff(x, y, 20, 16, THEMES[theme].leaf, 50, .8, 3); break;
       case 'boom': fx.push({ k: 'ring', x, y, t: 0, l: .35, r: 44, c: '255,214,140' }); puff(x, y, 8, 18, ['#ffb14a', '#ff7a2e', '#fff0b8'], 110, .4, 3.4, 60, 90); puff(x, y, 10, 10, ['#5a5452', '#3c3738'], 40, 1, 5, 34, -6); stains.push({ x, y, r: 22, c: '30,22,20', t: 0 }); break;
       case 'splat': case 'burst': fx.push({ k: 'ring', x, y, t: 0, l: .4, r: 56, c: '200,226,90' }); puff(x, y, 10, 24, ['#b4d43c', '#dcec7a', '#7d9a2c'], 110, .6, 3.4, 60, 100); stains.push({ x, y, r: 26, c: '92,112,30', t: 0 }); break;
-      case 'die': { if (!vis[(y / TILE | 0) * G.n + (x / TILE | 0)]) break; if (U[e.unit].tools) { harvesterDies(e); break; } if (e.unit === 'grubber') { grubberDies(e); break; } if (e.unit === 'barkhide') { barkhideDies(e); break; } if (U[e.unit].moves) { const n = Math.random() < .5 ? 1 : 0; corpses.push({ n, key: unitKey(e.unit, G.players[e.owner].color, e.dir), type: e.unit, color: G.players[e.owner].color, dir: e.dir, x, y, t: 0, life: LIE }); if (e.unit === 'giant') { puff(x, y, 36, 16, ['#ffb14a', '#ff7a2e', '#fff0b8'], 80, .7, 2.2, 70, 110); for (let i = 0; i < 9; i++) Fire.smoke(x, y, 34 + i * 2, 6, 2, i < 3 ? 1 : 0, 26, 16); break; }
+      case 'die': { if (!vis[(y / TILE | 0) * G.n + (x / TILE | 0)]) break; if (U[e.unit].tools) { harvesterDies(e); break; } if (e.unit === 'grubber') { grubberDies(e); break; } if (e.unit === 'barkhide') { barkhideDies(e); break; } if (e.unit === 'quillback') { quillbackDies(e); break; } if (U[e.unit].moves) { const n = Math.random() < .5 ? 1 : 0; corpses.push({ n, key: unitKey(e.unit, G.players[e.owner].color, e.dir), type: e.unit, color: G.players[e.owner].color, dir: e.dir, x, y, t: 0, life: LIE }); if (e.unit === 'giant') { puff(x, y, 36, 16, ['#ffb14a', '#ff7a2e', '#fff0b8'], 80, .7, 2.2, 70, 110); for (let i = 0; i < 9; i++) Fire.smoke(x, y, 34 + i * 2, 6, 2, i < 3 ? 1 : 0, 26, 16); break; }
         if (e.unit === 'kite') {
           puff(x, y, 68, 16, ['#edffaf', '#a6f694', '#fff8ce'], 52, .64, 1.9, 24, 88);
           fx.push({ k: 'ring', x, y: y - 50, t: 0, l: .32, r: 22, c: '204,255,155' }); break;
         }
         puff(x, y, 18, 5, ['#fff1c4', '#c99a3c'], 60, .3, 1.6); stains.push({ x: x + Math.cos(e.dir * Math.PI / 4) * (n ? -10 : 12), y: y + Math.sin(e.dir * Math.PI / 4) * (n ? -10 : 12), r: 15, c: '88,30,26', t: -fallT({ type: e.unit, n }) * .8 }); break; }
         corpses.push({ s: unitSprite(e.unit, G.players[e.owner].color, e.dir, 'i0', e.female), x, y, t: 0, life: 2.6, air: e.air }); puff(x, y, 12, 8, G.players[e.owner].f === 'gloam' ? ['#6f8a3a', '#8b5a3a', '#d8c9a3'] : ['#c99a3c', '#7a2f28', '#e6d9b8'], 50, .6, 2.2); if (!e.air) stains.push({ x, y, r: 11, c: G.players[e.owner].f === 'gloam' ? '62,72,24' : '88,30,26', t: 0 }); break; }
-      case 'income': puff(x + 29, y + 21, 8, 7, ['#ffd27a', '#ffb14a', '#fff3cf'], 30, .6, 1.5, 34, 60); break;
+      case 'income': e.r === 1 ? puff(x - 6, y + 12, 18, 9, ['#d9a868', '#a8703c', '#c9e25a'], 34, .7, 1.8, 36, 55) : puff(x + 29, y + 21, 8, 7, ['#ffd27a', '#ffb14a', '#fff3cf'], 30, .6, 1.5, 34, 60); break;
       case 'collapse': puff(x, y, 14, 46, ['#8d8276', '#b0a392', '#5a5350'], e.size * 34, 1.1, 6, 46, 30); if (e.owner !== undefined) { ruins.push({ x, y, size: e.size, seed: (x * 7 + y) | 0, t: 0, l: 7 + e.size * 2 }); if (vis[(y / TILE | 0) * G.n + (x / TILE | 0)]) Fire.blast(x, y, e.size); puff(x, y, 20, 7 * e.size, ['#4a3a30', '#6f5a48', '#2b2220'], e.size * 46, 1.2, 3, 130, 220); fx.push({ k: 'ring', x, y, t: 0, l: .5, r: e.size * 26, c: '255,180,90' }); } stains.push({ x, y, r: e.size * 18, c: '34,26,22', t: 0 }); break;
       case 'place': puff(x, y, 2, 16, '#b49b74', 60, .6, 4, 16); break;
       case 'spell': { const c = { aegis: ['#9fe6ff', '150,225,255'], flare: ['#fff3c0', '255,240,170'], frenzy: ['#ff7a5c', '255,110,80'], rot: ['#a9c23c', '160,190,60'], raise: ['#e36bd0', '227,107,208'] }[e.s]; fx.push({ k: 'ring', x, y, t: 0, l: e.r > 1 ? .6 : .45, r: Math.max(20, e.r * TILE), c: c[1], see: e.s === 'flare' ? 5 : 0 }); puff(x, y, 6, e.r > 1 ? 40 : 12, c[0], Math.max(24, e.r * 50), .8, 2.4, 50, 10); break; }
@@ -353,6 +383,7 @@ const View = (() => {
       if (ph >= .5 && u.sparked !== u.combo) { u.sparked = u.combo; const q = pr(R.orbAt(R.solve(R.pose('blow', .5, mv)))), spell = mv === R.CAST; for (let i = 0; i < 9 && sparks.length < 220; i++) { const w = spell ? i * .7 : a + (Math.random() - .5) * 1.8, v = 50 + Math.random() * 90; sparks.push({ x: q[0], y: q[1], vx: Math.cos(w) * v, vy: Math.sin(w) * v * .8 - 20, t: 0, l: .16 + Math.random() * .2 }); } if (spell) fx.push({ k: 'ring', x: x + ca * 8 - sa * 10, y: y + sa * 8 + ca * 10, t: 0, l: .45, r: 34, c: '215,240,120' }); }
       return;
     }
+    if (R === Quillback) return quillTrail(c, u, mv, ph, pr, g, x, y);
     if (R === WickerGiant) return malletTrail(c, u, mv, ph, pr, g);
     if (R === Barkhide) return rootTrail(c, u, mv, ph, pr, g, a);
     const at = t => R.solve(R.pose('blow', t, mv)), Mv = R.MOVES[mv], bash = Mv.bash, thrust = Mv.thrust, heavy = Mv.heavy;
@@ -398,6 +429,20 @@ const View = (() => {
         }
       }
       last = p;
+    }
+  }
+  // A pale whip of air follows the throwing paw; the whirl scatters bits of quill and kicks up a ring of dust
+  function quillTrail(c, u, mv, ph, pr, g, x, y) {
+    const R = Quillback, Mv = R.MOVES[mv];
+    if (ph >= .5 && u.sparked !== u.combo) {
+      u.sparked = u.combo; const q = R.muzzle(mv), [qx, qy] = pr([q[0], q[1], 0]), S = R.solve(R.pose('blow', .5, mv)), f = S.legs[1].ankle, [fx0, fy0] = pr([f[0] + 2, f[1], 0]);
+      puff(qx, qy, q[2] * g, Mv.spray ? 12 : 4, ['#dfcda4', '#8d6c47', TEAM_COLORS[G.players[u.owner].color][0]], Mv.spray ? 74 : 30, .4, 1.2, 24, 80); puff(fx0, fy0, 1, 5, ['#b49b74', '#8d7a5c'], 36, .42, 2.2, 10, 6);
+      if (Mv.spray) fx.push({ k: 'ring', x, y, t: 0, l: .32, r: 24, c: '223,205,164' });
+    }
+    const start = Math.max(Mv.spray ? .24 : .36, ph - .13), end = Math.min(ph, .6), fade = ph > .54 ? Math.max(0, 1 - (ph - .54) / .1) : 1; if (end <= start || fade <= 0) return;
+    let last = null; for (let i = 0; i <= 12; i++) {
+      const k = i / 12, S = R.solve(R.pose('blow', start + (end - start) * k, mv)), p = pr(S.arms[0].hand);
+      if (last) { c.strokeStyle = `rgba(255,246,218,${.55 * fade * k * k})`; c.lineWidth = .5 + 2.6 * k; c.beginPath(); c.moveTo(...last); c.lineTo(...p); c.stroke(); } last = p;
     }
   }
   // The Barkhide's club drags a ragged arc of mud and bark; the overhead blow breaks the ground. Antlers toss up in a pair of hooks
@@ -482,8 +527,8 @@ const View = (() => {
     if (s.kind === 'shell') return shellOffset(s.dir);
     if (s.bow !== undefined) return WickTown.tower.bows[s.bow];
     const u = G.get(s.src);
-    if (u?.type === 'tower' && living(u)) return WickTown.tower.muzzle;
-    const R = u && rigOf(u.type); if (!u || (R !== Crossbowman && R !== BasketMage)) return null;
+    if (u?.type === 'tower' && u.owner >= 0 && G.players[u.owner].f === 'wick') return WickTown.tower.muzzle;
+    const R = u && rigOf(u.type); if (!u || (R !== Crossbowman && R !== BasketMage && R !== Quillback)) return null;
     const p = R.muzzle(u.spelled ? 0 : moveOf(u)), g = grow(u.d), a = u.dir * Math.PI / 4, ca = Math.cos(a), sa = Math.sin(a);
     return [(p[0] * ca - p[1] * sa) * g, (p[0] * sa + p[1] * ca) * g, p[2] * g];
   }
@@ -491,6 +536,19 @@ const View = (() => {
     c.save(); c.translate(x, y); c.rotate(ang); c.lineWidth = 2.6; c.strokeStyle = 'rgba(30,20,16,.75)'; c.beginPath(); c.moveTo(-13, 0); c.lineTo(0, 0); c.stroke();
     c.lineWidth = 1.3; c.strokeStyle = '#c89a4e'; c.beginPath(); c.moveTo(-13, 0); c.lineTo(-2, 0); c.stroke(); c.fillStyle = '#f1e6c6'; c.fillRect(-13.5, -1.7, 4, 3.4);
     c.fillStyle = '#dfe7ea'; c.beginPath(); c.moveTo(1.5, 0); c.lineTo(-3, -1.8); c.lineTo(-3, 1.8); c.fill(); c.restore();
+  }
+
+  // Crystal-tipped dart, spinning on its feathers. A whirl looses five loose quills that close on the one target
+  function drawQuill(c, s, f, mz) {
+    const [ox, oy, oz] = mz || [0, 0, 14], px = s.sx + ox, py = s.sy + oy - oz * .75, qx = s.tx, qy = s.ty - s.tz * .75, dx = qx - px, dy = qy - py, L = Math.hypot(dx, dy) || 1, [tip, dark] = TEAM_COLORS[G.players[s.owner].color];
+    for (const k of s.fan ? [-2, -1, 1, 2, 0] : [0]) {
+      const w = Math.min(11, L * .12) * k, at = q => { const b = w * Math.sin(Math.PI * Math.min(1, .12 + .88 * q)); return [px + dx * q - dy / L * b, py + dy * q + dx / L * b]; }, q = Math.max(0, f - Math.abs(k) * .05), [x, y] = at(q), [x1, y1] = at(Math.min(1, q + .03)), [x0, y0] = at(Math.max(0, q - .16));
+      const g = c.createLinearGradient(x0, y0, x, y); g.addColorStop(0, tip + '00'); g.addColorStop(1, tip + '99'); c.strokeStyle = g; c.lineWidth = s.fan ? 1.6 : 2.4; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x, y); c.stroke();
+      c.save(); c.translate(x, y); c.rotate(q < 1 ? Math.atan2(y1 - y, x1 - x) : Math.atan2(dy, dx)); if (s.fan) c.scale(.82, .82);
+      c.lineWidth = 3; c.strokeStyle = 'rgba(30,20,16,.75)'; c.beginPath(); c.moveTo(-14, 0); c.lineTo(0, 0); c.stroke(); c.lineWidth = 1.5; c.strokeStyle = s.fan ? '#a58457' : '#c89a5e'; c.beginPath(); c.moveTo(-14, 0); c.lineTo(-3, 0); c.stroke();
+      if (!s.fan) { const v = 1.2 + 1.2 * Math.abs(Math.sin(s.t * 40)); c.fillStyle = '#e6d8b6'; c.fillRect(-14.5, -v, 4.5, v * 2); }
+      c.fillStyle = dark; c.beginPath(); c.moveTo(4, 0); c.lineTo(-2, -2.6); c.lineTo(-4.4, 0); c.lineTo(-2, 2.6); c.fill(); c.fillStyle = tip; c.beginPath(); c.moveTo(3.2, 0); c.lineTo(-1.8, -1.8); c.lineTo(-3.4, 0); c.lineTo(-1.8, .9); c.fill(); c.restore();
+    }
   }
 
   // Both darts conduct a single strike. Trails converge on the same target,
@@ -577,7 +635,7 @@ const View = (() => {
     drawChips(c, false); const bars = [];
     for (const b of G.blds) { if (b.covered || !seesB(b, me) || b.x + b.size * 16 + 40 < x0 || b.x - b.size * 16 - 20 > x1 || b.y + b.size * 16 < y0 - 10 || b.y - b.size * 16 - 70 > y1) continue; const sel = S.sel.has(b.id); if (sel || S.hover === b.id) { const h = b.size * 16 + 2; c.strokeStyle = b.owner === me ? '#d9ffb0' : b.owner < 0 ? '#fff0c0' : '#ffb3a0'; c.lineWidth = 1.8; const q = 9; c.beginPath(); for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { c.moveTo(b.x + sx * h, b.y + sy * (h - q)); c.lineTo(b.x + sx * h, b.y + sy * h); c.lineTo(b.x + sx * (h - q), b.y + sy * h); } c.stroke(); }
       const p = b.owner >= 0 ? G.players[b.owner] : null, key = b.y + b.size * 16 - 14;
-      const town = p?.f === 'wick' && WickTown[b.type];
+      const town = townFor(p?.f, b.type);
       const stages = town?.buildHeights?.length, stage = stages && !b.done ? Math.min(stages - 1, Math.floor(b.prog * stages)) : undefined;
       if (stage !== undefined) {
         put(bldSprite(b.type, p.f, p.color, b.tier, stage), b.x, b.y, key);
@@ -591,17 +649,17 @@ const View = (() => {
           const s = bldSprite(b.type, p ? p.f : '', p ? p.color : 0, b.tier), lit = b.vis || b.owner === me;
           L.push({ s, x: b.x, y: b.y, k: key, clip: b.done ? 1 : (b.prog - .22) / .78, grow: b.grow && !b.done,
             fire: b.done && b.owner >= 0 && (b.hp < b.mhp * BURN || Fire.has(b.id)) && lit ? b : null,
-            life: b.done && living(b) ? [b.type, b.x, b.y, b.tier, p.color, time + b.id * 1.7, lit, b.owner === me && b.q.length > 0, b.id % 50, b] : null });
+            life: b.done && town ? [town, b.x, b.y, b.tier, p.color, time + b.id * 1.7, lit, b.owner === me && b.q.length > 0, b.id % 50, b] : null });
         }
       }
       if (b.owner >= 0 && (sel || S.hover === b.id || b.hp < b.mhp * .98 || !b.done) && (b.vis || b.owner === me)) {
-        const height = town?.buildHeights ? town.buildHeights[stage] ?? town.height(b.tier) : b.size * 16 + 14;
+        const height = town?.buildHeights?.[stage] ?? town?.height?.(b.tier) ?? b.size * 16 + 14;
         bars.push([b, b.x, b.y - height, b.size * 11]);
       }
     }
     for (const r of ruins) if (vis[Math.min(n * n - 1, (r.y / TILE | 0) * n + (r.x / TILE | 0))]) L.push({ ruin: r, x: r.x, y: r.y, k: r.y });
     for (const u of G.units) { if (u.hidden || !seesU(u, me)) continue; const x = u.px + (u.x - u.px) * al, y = u.py + (u.y - u.py) * al; u.vx = x; u.vy = y; if (x < x0 - 60 || x > x1 + 60 || y < y0 - 40 || y > y1 + 105) continue; const d = u.d, col = G.players[u.owner].color, ca = u.carry ? u.carry.r : '';
-      const splitting = d.tools && u.atk >= 0 && !u.moving && toolOf(u) === 0, face = splitting ? splitDir(u) : u.dir; if (splitting) setOut(u);
+      const splitting = splitsLogs(u) && u.atk >= 0 && !u.moving && toolOf(u) === 0, face = splitting ? splitDir(u) : u.dir; if (splitting) setOut(u, face);
       let f = u.type === 'grubber' ? grubberFrame(u, time, ca) : d.tools ? harvesterFrame(u, G.time, ca) : d.moves ? warriorFrame(u, time) : u.atk >= 0 ? 'a' + Math.min(5, u.atk * 6 | 0) : u.moving ? 'w' + ((u.anim / (d.cls === 'cav' || d.cls === 'heavy' ? 7 : 5) | 0) % 6) + ca : 'i0' + ca;
       if (d.air && !d.moves && u.atk < 0) f = 'w' + ((time * 9 + u.id * 2 | 0) % 6);
       const key = unitKey(u.type, col, face, u.female);
@@ -631,14 +689,21 @@ const View = (() => {
       if (s.kind === 'arc') { kiteStrike(c, s, mz, f); continue; }
       if (s.kind === 'shell') { drawShell(c, s, f, arc, mz); continue; }
       if (s.kind === 'thorn') { const [ox, oy, oz] = mz || [0, 0, 14], up = oz + (s.tz - oz) * f; drawThorns(c, s.x + ox * (1 - f), s.y + oy * (1 - f) - up * .75, Math.atan2(s.ty - s.sy - oy - (s.tz - oz) * .75, s.tx - s.sx - ox), s.t); continue; }
+      if (s.kind === 'quill') { if (s.fan === undefined) { const u = G.get(s.src); s.fan = !!(u && u.type === 'quillback' && Quillback.MOVES[moveOf(u)].spray); } drawQuill(c, s, f, mz); continue; }
       if (mz) { const [ox, oy, oz] = mz, up = oz + (s.tz - oz) * f; drawBolt(c, s.x + ox * (1 - f), s.y + oy * (1 - f) - up * .75, Math.atan2(s.ty - s.sy - oy - (s.tz - oz) * .75, s.tx - s.sx - ox)); continue; }
-      if (s.kind === 'bolt' || s.kind === 'quill') { c.strokeStyle = s.kind === 'bolt' ? '#f3e3b4' : '#efe6cf'; c.lineWidth = 1.8; c.beginPath(); c.moveTo(s.x, sy); c.lineTo(s.x - Math.cos(ang) * 11, sy - Math.sin(ang) * 11); c.stroke(); } else { const q = { shell: ['#2b2526', 4.4], bile: ['#b4d43c', 4.6], spark: ['#ffe08a', 3], spore: ['#e36bd0', 3], dust: ['#e9d9a0', 3.4] }[s.kind]; c.fillStyle = q[0]; c.strokeStyle = 'rgba(20,14,20,.6)'; c.lineWidth = 1; c.beginPath(); c.arc(s.x, sy, q[1], 0, 7); c.fill(); c.stroke(); if (s.kind !== 'shell' && Math.random() < .5) puff(s.x, s.y, (s.y - sy) / .75, 1, q[0], 6, .3, 1.8, 2, 0); if (s.splash) { c.fillStyle = 'rgba(14,12,26,.3)'; c.beginPath(); c.ellipse(s.x, s.y, 5, 3, 0, 0, 7); c.fill(); } } }
+      if (s.kind === 'bolt') { c.strokeStyle = '#f3e3b4'; c.lineWidth = 1.8; c.beginPath(); c.moveTo(s.x, sy); c.lineTo(s.x - Math.cos(ang) * 11, sy - Math.sin(ang) * 11); c.stroke(); } else { const q = { shell: ['#2b2526', 4.4], bile: ['#b4d43c', 4.6], spark: ['#ffe08a', 3], spore: ['#e36bd0', 3], dust: ['#e9d9a0', 3.4] }[s.kind]; c.fillStyle = q[0]; c.strokeStyle = 'rgba(20,14,20,.6)'; c.lineWidth = 1; c.beginPath(); c.arc(s.x, sy, q[1], 0, 7); c.fill(); c.stroke(); if (s.kind !== 'shell' && Math.random() < .5) puff(s.x, s.y, (s.y - sy) / .75, 1, q[0], 6, .3, 1.8, 2, 0); if (s.splash) { c.fillStyle = 'rgba(14,12,26,.3)'; c.beginPath(); c.ellipse(s.x, s.y, 5, 3, 0, 0, 7); c.fill(); } } }
     drawChips(c, true); drawDrops(c); drawSparks(c); for (const p of parts) { c.globalAlpha = Math.min(1, (p.l - p.t) / p.l * 1.6); c.fillStyle = p.c; const s = p.s * (p.g < 0 ? 1 + p.t : 1); c.beginPath(); c.arc(p.x, p.y - p.z * .75, s, 0, 7); c.fill(); } c.globalAlpha = 1; Fire.over(c, x0, y0, x1, y1);
     for (const f of fx) if (f.t < f.l && !f.txt) { const q = f.t / f.l; c.strokeStyle = `rgba(${f.c},${1 - q})`; c.lineWidth = 3.5 * (1 - q) + .5; c.beginPath(); c.ellipse(f.x, f.y, f.r * Math.sqrt(q), f.r * Math.sqrt(q) * .75, 0, 0, 7); c.stroke(); }
     if (!S.reveal) { c.imageSmoothingEnabled = true; c.drawImage(fogC, 0, 0, n * TILE, n * TILE); }
-    for (const f of fx) if (f.txt && f.t < f.l) { // ore earned, rising from the building with its gem
-      const q = f.t / f.l, y = f.y - 20 * (1 - (1 - q) ** 2), s = Math.min(1, q * 7); c.save(); c.globalAlpha = Math.min(1, (1 - q) * 3); c.translate(f.x, y); c.scale(s, s); c.font = '700 15px Grenze, Georgia, serif'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.lineJoin = 'round'; c.lineWidth = 3.2; c.strokeStyle = 'rgba(28,18,16,.9)'; c.strokeText(f.txt, 1, 0); c.fillStyle = '#ffd98a'; c.fillText(f.txt, 1, 0);
-      c.beginPath(); c.moveTo(-6, -5.4); c.lineTo(-.8, 0); c.lineTo(-6, 5.4); c.lineTo(-11.2, 0); c.closePath(); c.lineWidth = 2; c.stroke(); c.fillStyle = '#ff9a3a'; c.fill(); c.fillStyle = '#ffc67a'; c.beginPath(); c.moveTo(-6, -5.4); c.lineTo(-.8, 0); c.lineTo(-6, 0); c.fill(); c.restore();
+    for (const f of fx) if (f.txt && f.t < f.l) { // resource earned, rising from the building with its gem
+      const q = f.t / f.l, y = f.y - 20 * (1 - (1 - q) ** 2), s = Math.min(1, q * 7); c.save(); c.globalAlpha = Math.min(1, (1 - q) * 3); c.translate(f.x, y); c.scale(s, s); c.font = '700 15px Grenze, Georgia, serif'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.lineJoin = 'round'; c.lineWidth = 3.2; c.strokeStyle = 'rgba(28,18,16,.9)'; c.strokeText(f.txt, 1, 0); c.fillStyle = f.r === 1 ? '#f0d8a8' : '#ffd98a'; c.fillText(f.txt, 1, 0);
+      if (f.r === 1) {
+        c.beginPath(); c.arc(-6, 0, 4.8, 0, 7); c.lineWidth = 2; c.stroke(); c.fillStyle = '#d9a868'; c.fill();
+        c.beginPath(); c.arc(-6, 0, 2.5, 0, 7); c.fillStyle = '#a8703c'; c.fill();
+      } else {
+        c.beginPath(); c.moveTo(-6, -5.4); c.lineTo(-.8, 0); c.lineTo(-6, 5.4); c.lineTo(-11.2, 0); c.closePath(); c.lineWidth = 2; c.stroke(); c.fillStyle = '#ff9a3a'; c.fill(); c.fillStyle = '#ffc67a'; c.beginPath(); c.moveTo(-6, -5.4); c.lineTo(-.8, 0); c.lineTo(-6, 0); c.fill();
+      }
+      c.restore();
     }
     if (!S.demo) for (const [e, x, y, w] of bars) { if (e.owner !== me && !e.done && e.k === 'b' && !e.vis) continue; const f = Math.max(0, e.hp / e.mhp); c.fillStyle = 'rgba(20,14,20,.85)'; c.fillRect(x - w - 1, y - 1, w * 2 + 2, 5); c.fillStyle = f > .6 ? '#8fd14f' : f > .3 ? '#f0b83a' : '#e8533a'; c.fillRect(x - w, y, w * 2 * f, 3); if (e.d.mana && e.owner === me) { c.fillStyle = 'rgba(20,14,20,.85)'; c.fillRect(x - w - 1, y + 4, w * 2 + 2, 3); c.fillStyle = '#74c7ef'; c.fillRect(x - w, y + 4, w * 2 * e.mana / 100, 2); } if (e.k === 'b' && !e.done) { c.fillStyle = 'rgba(20,14,20,.85)'; c.fillRect(x - w - 1, y + 4, w * 2 + 2, 4); c.fillStyle = '#f2e3bb'; c.fillRect(x - w, y + 4, w * 2 * Math.min(1, e.prog), 3); } }
   }
@@ -647,5 +712,5 @@ const View = (() => {
     c.imageSmoothingEnabled = true; if (!reveal) c.drawImage(fogC, 0, 0, cv.width, cv.height); for (const b of G.blds) if (b.owner >= 0 && seesB(b, me)) { c.fillStyle = TEAM_COLORS[G.players[b.owner].color][0]; c.fillRect(b.tx * s, b.ty * s, b.size * s, b.size * s); c.strokeStyle = 'rgba(0,0,0,.5)'; c.strokeRect(b.tx * s, b.ty * s, b.size * s, b.size * s); } for (const u of G.units) if (!u.hidden && seesU(u, me)) { c.fillStyle = u.owner === me ? '#f7ffe0' : TEAM_COLORS[G.players[u.owner].color][0]; const q = Math.max(2.4, s * 1.2); c.fillRect((u.tx + .5) * s - q / 2, (u.ty + .5) * s - q / 2, q, q); }
     const k = s / TILE; c.strokeStyle = '#fff4d0'; c.lineWidth = 1.5; c.strokeRect(cam.x * k, cam.y * k, W / cam.z * k, H / cam.z * k); for (const p of pings) { const a = 1 - p.t / 3; c.strokeStyle = `rgba(255,90,60,${a})`; c.lineWidth = 2.5; c.beginPath(); c.arc(p.x * k, p.y * k, 4 + (p.t * 14) % 16, 0, 7); c.stroke(); }
   }
-  return { init, prewarm, trickle, draw, drawMini, sight, fogStep, stepFx, event, icon, townLife, bldSprite, unitSprite, seesU, seesB, fx, isVis: i => vis[i], isExpl: i => expl[i] };
+  return { init, prewarm, trickle, draw, drawMini, sight, fogStep, stepFx, event, icon, townFor, townLife, bldSprite, unitSprite, seesU, seesB, fx, isVis: i => vis[i], isExpl: i => expl[i] };
 })();
