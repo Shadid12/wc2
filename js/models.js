@@ -4,7 +4,6 @@ const M = {};
 const PAL = { brass: '#c99a3c', bras2: '#8f6526', steel: '#8c9aa0', iron: '#4d575e', skin: '#d9a47c', cream: '#e6d9b8', leather: '#7a4e2f', dark: '#33292a', lamp: '#ffd978', bark: '#6e4d36', bark2: '#4b3427', moss: '#6f8a3a', pale: '#d8c9a3', bone: '#e8dfc4', bile: '#b4d43c', aether: '#5fe0cf', flesh: '#a9704f' };
 const P = PAL;
 const swing = a => a < 0 ? 0 : a < .5 ? -Math.sin(a * Math.PI) : Math.max(0, 1 - (a - .5) * 2.2);
-const sackCol = ['#e58a3a', '#9a6b3f', '#5fe0cf'];
 
 // Shared biped: returns hand positions so weapons can be attached.
 function biped(m, p, o) {
@@ -22,7 +21,6 @@ const CON = { hip: 9, sh: 17, w: 5, leg: 2.2, arm: 7, aw: 1.9, bw: 4.4, neck: 5.
 const GLO = { hip: 9, sh: 17, w: 5.6, leg: 2.6, arm: 8, aw: 2.2, bw: 4.6, neck: 4.6, lean: 2, legs: P.bark2, boot: P.bark2, body: P.bark, body2: P.bark, btx: 'n', sleeve: P.bark, hand: P.flesh };
 function cap(m, x, y, z, r, c = 'T', h = .55) { m.el(x, y, z, r, r, r * h, c, 'c'); m.cyl(x, y, z - r * .28, x, y, z, r * .5, r * .94, P.pale); }
 function eyes(m, x, z, d, r, c) { m.el(x, d, z, r, r, r, c, 'g'); m.el(x, -d, z, r, r, r, c, 'g'); }
-function load(m, p, x, z) { if (p.carry == null) return; const c = sackCol[p.carry]; if (p.carry === 1) for (let i = 0; i < 3; i++) m.cyl(x, -7, z + (i === 2 ? 3 : 0) + 1, x, 7, z + (i === 2 ? 3 : 0) + 1, 1.8, 1.8, c, 'n'), x -= i === 0 ? 3.4 : -1.7; else { m.el(x - 2, 0, z, 4.4, 5.2, 4.6, P.leather, 'n'); m.el(x - 2, 2, z + 3.4, 2.6, 2.4, 2.4, c, 'g'); m.el(x - 2, -2, z + 3, 2.2, 2.2, 2.2, c, 'g'); } }
 
 // ---- Harvester stroke rig. (The Warrior has a full skeleton of its own in warrior.js.)
 // Each move is a list of key poses in the torso's own frame: tw twist, ln lean, st lunge, up hop,
@@ -84,10 +82,51 @@ function choppingBlock(m, s) {
   const t = [0, .24, .75, 1.35, 1.57][s], off = [0, 1.7, 3.6, 6.4, 8][s], z = [0, 5.6, 5, 2.6, 1.7][s]; for (const y of [1, -1]) { const a = t * y, dy = Math.sin(a) * 7, dz = Math.cos(a) * 7, ny = -Math.cos(a) * y * .75, nz = Math.sin(Math.abs(a)) * .75; m.cyl(y * 1.2 * (s > 2), off * y, z, y * 1.2, off * y + dy, z + dz, 1.75, 1.7, '#7a5233', 'l'); m.cyl(y * 1.2 * (s > 2), off * y + ny, z + nz, y * 1.2, off * y + dy + ny, z + dz + nz, 1.45, 1.4, '#e6c18b'); }
 }
 function woodPile(m, n) { const L = [[-2.2, 0, 1.8], [2.2, .4, 1.8], [0, .2, 5]]; for (let i = 0; i < n; i++) { const [x, y, z] = L[i]; m.cyl(x, y - 5.4, z, x + .3, y + 5.4, z, 2.1, 2.1, i & 1 ? '#7a5233' : '#6d482d', 'n'); m.cyl(x + .3, y + 5.3, z, x + .3, y + 5.7, z, 1.75, 1.7, '#e6c18b'); m.cyl(x, y - 5.7, z, x, y - 5.3, z, 1.7, 1.75, '#e6c18b'); } }
+// Clothes and head are shared by the working poses and by the fall in harvesterfall.js
+const harvesterLook = female => ({ female, linen: female ? '#ead7ac' : '#d5bd94', hair: female ? '#8d4524' : '#574031', width: female ? 4.25 : 4.95, skin: female ? '#f1b58a' : '#d89969' });
+function harvesterHem(m, { width, linen }, b) {
+  m.post(0, 0, 6.5 + b, 4.5, 5.45, width - .2, linen, 'n');
+  m.post(0, 0, 10.2 + b, 1.25, width + .25, width + .1, '#67442b');
+  m.box(width, 0, 10.8 + b, .5, 1, .7, P.brass, 'm');
+}
+function harvesterVest(m, { width }, b) {
+  m.post(.25, 0, 11 + b, 6.5, width - .35, width + .2, WICK, 'w');
+  m.el(0, 0, 18 + b, width + .15, width + .75, 1.75, 'T');
+}
+function harvesterHead(m, { female, hair, skin }, hx, hz, lift, lean) {
+  m.el(hx, 0, hz, 3.7, 3.55, 4, skin);
+  m.el(hx - 1.65, 0, hz - .6, 3.25, 3.96, 4.25, hair, 'n');
+  m.el(hx + 3.65, 0, hz - .45, female ? .68 : 1, .8, .95, skin);
+  for (const side of [-1, 1]) {
+    m.el(hx + 3.3, 1.55 * side, hz + .4, .53, .55, .67, '#382523');
+    m.el(hx + 3.05, 1.65 * side, hz + 1.38, .5, .94, .28, hair);
+    if (female) {
+      const sway = .6 * lift * side + .3 * lean;
+      m.limb(hx - .5, 3.2 * side, hz + .7, hx + 1.4, 4.1 * side, hz - 3.6, 1.6, 1.28, hair, 'n');
+      for (let i = 0; i < 4; i++) {
+        const x = hx + 1.8 + i * .5 + sway * i / 3, y = (4.25 - .18 * i) * side;
+        m.el(x, y, hz - 4.6 - 1.25 * i, 1.24 - i * .09, 1.1, 1.28, i === 3 ? 'T' : i === 1 ? '#ad5c2b' : hair, 'n');
+      }
+    } else {
+      m.limb(hx + .4, 3.1 * side, hz, hx + 2.6, 2.2 * side, hz - 3.4, 1.25, 1.5, hair, 'n');
+      m.limb(hx + 3.85, .4 * side, hz - 1.6, hx + 3.35, 2.3 * side, hz - 2.45, .78, .68, '#68513d');
+    }
+  }
+  if (female) m.el(hx + 3.2, 0, hz - 1.9, .42, 1.02, .26, '#9e4c3a');
+  else m.el(hx + 2.75, 0, hz - 3.6, 2.55, 3.17, 2.65, '#604835', 'n');
+}
+function harvesterHat(m, { female }, cx, cz, lift) {
+  const brim = female ? 6.1 : 6.55;
+  const hat = (z, h, r1, r2, c) => m.cyl(cx - z * .22, 0, cz + z, cx - (z + h) * .22, 0, cz + z + h, r1, r2, c, 'y');
+  hat(-.45, .55, brim, brim, '#a57237');
+  hat(0, .92, brim, 4.25, STRAW);
+  hat(.8, female ? 2.75 : 3.4, 4.05, 3.35, STRAW);
+  hat(.85, 1.3, 4.23, 4, 'T');
+  if (female) m.limb(cx, 4, cz + 1.3, cx - 3.8 + .5 * lift, 5.75, cz - 2.1, .83, .56, 'T');
+}
 M.tinker = (m, p) => {
-  const female = p.female, full = p.carry != null, tool = p.tool ?? -1;
-  const linen = female ? '#ead7ac' : '#d5bd94', hair = female ? '#8d4524' : '#574031';
-  const width = female ? 4.25 : 4.95, skin = female ? '#f1b58a' : '#d89969';
+  if (p.act === 'fall') return HarvesterFall.draw(m, p);
+  const look = harvesterLook(p.female), { female, linen, width, skin } = look, full = p.carry != null, tool = p.tool ?? -1;
   const o = tool >= 0 ? rigPose(...HMOVES[tool], p.a) : rigPose(HREST);
   const step = p.w, lift = p.lift || 0, breath = p.breath || 0;
   const b = .75 * lift * lift + breath * .36;
@@ -111,12 +150,9 @@ M.tinker = (m, p) => {
   }
   // Flared linen hem, leather belt, woven vest and a narrow team-coloured collar.
   m.pose(o.tw * .45, o.ln * .5, o.st, o.up);
-  m.post(0, 0, 6.5 + b, 4.5, 5.45, width - .2, linen, 'n');
-  m.post(0, 0, 10.2 + b, 1.25, width + .25, width + .1, '#67442b');
-  m.box(width, 0, 10.8 + b, .5, 1, .7, P.brass, 'm');
+  harvesterHem(m, look, b);
   m.pose(o.tw, o.ln, o.st, o.up);
-  m.post(.25, 0, 11 + b, 6.5, width - .35, width + .2, WICK, 'w');
-  m.el(0, 0, 18 + b, width + .15, width + .75, 1.75, 'T');
+  harvesterVest(m, look, b);
   if (tool !== 0) {
     for (const side of [-1, 1]) m.limb(-4.5, 3 * side, 16 + b, 2.8, (width - 1) * side, 18 + b, .7, .7, P.leather);
     backBasket(m, -width - 3.25, 9.3 + b + .32 * step, p.carry);
@@ -137,34 +173,9 @@ M.tinker = (m, p) => {
   // Keep the face forward through the swing. The braids follow a half step behind.
   const hx = 1.8, hz = 22.6 + b + breath * .2;
   m.pose(o.tw * .35, 0, o.st + lean(hz) * Math.cos(o.tw), o.up);
-  m.el(hx, 0, hz, 3.7, 3.55, 4, skin);
-  m.el(hx - 1.65, 0, hz - .6, 3.25, 3.96, 4.25, hair, 'n');
-  m.el(hx + 3.65, 0, hz - .45, female ? .68 : 1, .8, .95, skin);
-  for (const side of [-1, 1]) {
-    m.el(hx + 3.3, 1.55 * side, hz + .4, .53, .55, .67, '#382523');
-    m.el(hx + 3.05, 1.65 * side, hz + 1.38, .5, .94, .28, hair);
-    if (female) {
-      const sway = .6 * lift * side + .3 * o.ln;
-      m.limb(hx - .5, 3.2 * side, hz + .7, hx + 1.4, 4.1 * side, hz - 3.6, 1.6, 1.28, hair, 'n');
-      for (let i = 0; i < 4; i++) {
-        const x = hx + 1.8 + i * .5 + sway * i / 3, y = (4.25 - .18 * i) * side;
-        m.el(x, y, hz - 4.6 - 1.25 * i, 1.24 - i * .09, 1.1, 1.28, i === 3 ? 'T' : i === 1 ? '#ad5c2b' : hair, 'n');
-      }
-    } else {
-      m.limb(hx + .4, 3.1 * side, hz, hx + 2.6, 2.2 * side, hz - 3.4, 1.25, 1.5, hair, 'n');
-      m.limb(hx + 3.85, .4 * side, hz - 1.6, hx + 3.35, 2.3 * side, hz - 2.45, .78, .68, '#68513d');
-    }
-  }
-  if (female) m.el(hx + 3.2, 0, hz - 1.9, .42, 1.02, .26, '#9e4c3a');
-  else m.el(hx + 2.75, 0, hz - 3.6, 2.55, 3.17, 2.65, '#604835', 'n');
+  harvesterHead(m, look, hx, hz, lift, o.ln);
   // Tipped-back straw brim and a single ribbon, visible even at map scale.
-  const cx = hx - 1.95, cz = hz + 2.45, brim = female ? 6.1 : 6.55;
-  const hat = (z, h, r1, r2, c) => m.cyl(cx - z * .22, 0, cz + z, cx - (z + h) * .22, 0, cz + z + h, r1, r2, c, 'y');
-  hat(-.45, .55, brim, brim, '#a57237');
-  hat(0, .92, brim, 4.25, STRAW);
-  hat(.8, female ? 2.75 : 3.4, 4.05, 3.35, STRAW);
-  hat(.85, 1.3, 4.23, 4, 'T');
-  if (female) m.limb(cx, 4, cz + 1.3, cx - 3.8 + .5 * lift, 5.75, cz - 2.1, .83, .56, 'T');
+  harvesterHat(m, look, hx - 1.95, hz + 2.45, lift);
   if (tool < 0) return;
   m.pose(o.tw, 0, o.st, o.up);
   const wood = '#865634', steel = '#9daab0';
@@ -194,17 +205,9 @@ M.tinker = (m, p) => {
     }
   }
 };
-M.bolter = (m, p) => { const k = p.a >= .5 ? (1 - p.a) * 3 : 0, { hx, hz, L } = biped(m, { ...p, a: -1 }, { ...CON, legs: 'D' }); m.el(hx, 0, hz, 3.9, 3.7, 4, P.skin); m.cyl(hx, 0, hz + 1.6, hx, 0, hz + 2.4, 7.4, 7, P.leather); m.post(hx, 0, hz + 2.2, 3, 4, 3.2, P.leather); m.limb(hx - 2, 3, hz + 4, hx - 7, 4, hz + 8, .9, .5, 'T'); m.box(-4.6, 2, 16, 1.8, 2.2, 5, P.leather, '', -.2); for (let i = 0; i < 3; i++) m.cyl(-5.4, i * 1.4 + .6, 20, -6, i * 1.4 + .6, 25, .5, .5, P.cream); m.cyl(1 - k, 1.5, 17, 15 - k, 1.5, 17, 1.6, 1.2, P.leather); m.limb(12 - k, 1.5, 17, 8.5 - k, 10, 17, .9, .7, P.steel, 'm'); m.limb(12 - k, 1.5, 17, 8.5 - k, -7, 17, .9, .7, P.steel, 'm'); m.cyl(9 - k, 1.5, 19.6, 12.5 - k, 1.5, 19.6, 1.5, 1.5, P.lamp, 'g'); };
 M.hound = (m, p) => { const w = p.w * 4, j = swing(p.a) * 4; for (const [x, y, s] of [[7, 3.4, 1], [7, -3.4, -1], [-7, 3.4, -1], [-7, -3.4, 1]]) { m.limb(x + j * .4, y, 10, x + s * w * .5 - 1.5, y, 6, 1.7, 1.3, P.bras2, 'm'); m.limb(x + s * w * .5 - 1.5, y, 6, x + s * w, y, 1.2, 1.3, 1.1, P.iron, 'm'); } m.cyl(-8, 0, 11, 8 + j * .5, 0, 12.5, 3.7, 4.5, P.brass, 'm'); m.el(-8, 0, 11, 3.7, 3.7, 3.7, 'T'); m.el(8 + j * .5, 0, 12.5, 4.6, 4.6, 4.6, 'T'); m.limb(10 + j, 0, 15, 13 + j, 0, 18, 2.2, 2.6, P.bras2, 'm'); m.box(16 + j, 0, 18, 4, 2.4, 2.1, P.brass, 'm', -.15); eyes(m, 16.5 + j, 19.4, 1.9, .9, P.lamp); m.limb(12 + j, 2, 20, 10.5 + j, 2.6, 24, 1.1, .5, P.steel, 'm'); m.limb(12 + j, -2, 20, 10.5 + j, -2.6, 24, 1.1, .5, P.steel, 'm'); m.cyl(-4, 0, 14, -4, 0, 19, .8, .8, P.iron); m.box(-4, 0, 19.5, .7, 4 * Math.abs(Math.cos(p.t * 6.3)) + .8, 1.4, P.steel, 'm'); m.limb(-11, 0, 12, -16, 0, 17, .9, .6, P.steel, 'm'); };
 function rider(m, o, z, x = 0) { m.limb(x, 5.4, z, x + 2, 7.4, z - 6, 2, 1.8, o.legs); m.limb(x, -5.4, z, x + 2, -7.4, z - 6, 2, 1.8, o.legs); m.cyl(x, 0, z - 1, x + 1, 0, z + 8, 3.8, 4.6, o.body, o.btx); m.el(x + 1, 0, z + 8, 4.4, 5, 2.8, o.body2 || o.body, o.btx); m.el(x + 2, 0, z + 13, 3.8, 3.7, 4, o.head, o.htx); }
-M.ramrider = (m, p) => { const w = p.w * 5, b = Math.abs(p.w) * 1.6, s = swing(p.a) * 6; for (const [x, y, q] of [[9, 4, 1], [9, -4, -1], [-9, 4, -1], [-9, -4, 1]]) { m.limb(x, y, 11 + b, x + q * w, y, 2, 2.4, 1.5, '#cfc3a5'); m.el(x + q * w, y, 1.4, 2, 1.8, 1.6, P.dark); } m.el(0, 0, 14 + b, 14, 7.2, 7, '#ded3b6', 'n'); m.el(8, 0, 16 + b, 7, 6.6, 7, '#e9dfc6', 'n'); m.cyl(-7, 0, 14 + b, 4, 0, 14 + b, 7.9, 8, 'T'); m.limb(12, 0, 19 + b, 17, 0, 22 + b, 3.8, 3.2, '#ded3b6'); m.el(19.5, 0, 21 + b, 4.6, 3, 3.2, '#a8906c'); for (const y of [1, -1]) { m.limb(17, 2.6 * y, 24 + b, 13, 6.5 * y, 25 + b, 1.9, 1.7, P.brass, 'm'); m.limb(13, 6.5 * y, 25 + b, 12, 7.5 * y, 20 + b, 1.7, 1.4, P.brass, 'm'); m.limb(12, 7.5 * y, 20 + b, 17, 8 * y, 18 + b, 1.4, .8, P.brass, 'm'); m.el(21, 1.8 * y, 22.5 + b, .8, .8, .8, P.dark); } rider(m, { legs: P.iron, body: P.steel, btx: 'm', body2: 'T', head: P.brass, htx: 'm' }, 22 + b, -2); m.limb(-1, 0, 38 + b, -8, 0, 42 + b, 1.6, .7, 'T'); m.cyl(-10 + s, 8.5, 27 + b, 30 + s, 8.5, 25 + b, 1, .9, P.leather); m.cyl(28 + s, 8.5, 25.1 + b, 35 + s, 8.5, 24.8 + b, 2, .1, P.steel, 'm'); m.limb(0, 5, 30 + b, 4 + s * .4, 8.5, 26 + b, 1.8, 1.6, P.steel); };
-M.thumper = (m, p) => { const w = p.w * 4, k = p.a >= .5 ? (1 - p.a) * 9 : 0; for (const [x, y, q] of [[9, 9, 1], [9, -9, -1], [-9, 9, -1], [-9, -9, 1]]) { m.limb(x * .7, y * .7, 11, x + q * w * .5 + Math.sign(x) * 2, y * 1.25, 13, 2, 1.8, P.iron, 'm'); m.limb(x + q * w * .5 + Math.sign(x) * 2, y * 1.25, 13, x + q * w + Math.sign(x) * 3, y * 1.35, 1.5, 1.8, 1.2, P.bras2, 'm'); m.post(x + q * w + Math.sign(x) * 3, y * 1.35, 0, 1.6, 3, 2.4, P.iron); } m.box(0, 0, 11, 11, 7.5, 3.4, P.leather, 'p'); m.box(0, 0, 14.6, 11.6, 8, .9, 'T'); m.post(-4, 0, 14, 4, 6.4, 5.4, P.bras2, 'm'); m.cyl(-7 - k * .5, 0, 17 - k * .4, 10 - k * .5, 0, 31 - k * .4, 6.2, 5.2, P.brass, 'm'); m.cyl(8.6 - k * .5, 0, 29.8 - k * .4, 11 - k * .5, 0, 31.8 - k * .4, 6.4, 6.4, 'T'); m.cyl(10.9 - k * .5, 0, 31.7 - k * .4, 11.2 - k * .5, 0, 32 - k * .4, 4, 4, '#1c1618'); m.el(-10, 5, 18, 2.4, 2.4, 2.4, P.iron); m.el(-10, 0, 18, 2.4, 2.4, 2.4, P.iron); m.cyl(-9, -6, 14, -9, -6, 24, 1.4, 1.1, P.iron); };
-M.mender = (m, p) => { const { R, hx, hz } = biped(m, p, { ...CON, s: 1, body: P.cream, body2: 'T', sleeve: P.cream, legs: P.cream, bw: 5.4 }); m.cyl(0, 0, 1.5, .5, 0, 13, 7.4, 4.8, P.cream); m.cyl(0, 0, 1.4, 0, 0, 3.4, 7.6, 7.2, 'T'); m.el(hx, 0, hz, 3.8, 3.7, 4, P.skin); m.el(hx - 1.4, 0, hz + .8, 4.5, 4.6, 4.8, 'T'); m.cyl(hx - 2, 0, hz + 3, hx - 6, 0, hz + 8, 3.4, .4, 'T'); const g = p.a >= 0 ? 1 + Math.sin(p.a * 3.14) * .6 : 1; m.cyl(R.x + 1, R.y + 1, 2, R.x + 1, R.y + 1, 31, .9, .9, P.bras2, 'm'); m.limb(R.x + 1, R.y + 1, 31, R.x + 6, R.y + 1, 33, .8, .8, P.bras2, 'm'); m.el(R.x + 6, R.y + 1, 28.5, 2.8 * g, 2.8 * g, 3.3 * g, P.lamp, 'g'); m.post(R.x + 6, R.y + 1, 31, 1.4, 3.2, 1, P.brass, 'm'); m.post(R.x + 6, R.y + 1, 24.8, 1.2, 2.4, 2.8, P.brass, 'm'); };
-M.kite = (m, p) => { const f = Math.sin(p.t * 6.28) * 1.6, tri = (y, c, z) => { const q = Math.sign(y), n = Math.hypot(.34, .94); m.hull(0, 0, z, 34, [[0, -q * .16, .987, .7], [0, q * .16, -.987, .7], [.76, q * .65, 0, 17], [-.55, q * .835, 0, 13.6], [0, -q, 0, 0]], c); }; tri(1, 'T', 17); tri(-1, 'T', 17); m.hull(0, 0, 18, 24, [[0, 0, 1, .8], [0, 0, -1, .8], [.7, .714, 0, 7], [.7, -.714, 0, 7], [-.55, .835, 0, 6], [-.55, -.835, 0, 6]], P.cream); m.limb(-18, 0, 17, 23, 0, 18, 1.1, .8, P.leather); m.limb(1, -23, 14 + f, 1, 0, 18.5, .7, 1, P.brass, 'm'); m.limb(1, 23, 14 + f, 1, 0, 18.5, .7, 1, P.brass, 'm'); m.el(2, 0, 9, 8, 3.8, 3.8, P.leather, 'n'); m.limb(-3, 0, 10, -5, 0, 17, .8, .8, P.iron); m.limb(6, 0, 10, 8, 0, 17, .8, .8, P.iron); m.el(5, 0, 21, 3, 3, 3, P.brass, 'm'); m.el(13, 0, 9, 3.2, 3.2, 3.2, P.aether, 'g'); m.limb(-18, 0, 17, -26, f * 2, 14, .6, .5, P.cream); m.el(-26, f * 2, 14, 2.6, 2.6, 1.2, P.brass, 'm'); m.limb(-26, f * 2, 14, -34, -f * 2, 12, .6, .4, P.cream); m.el(-34, -f * 2, 12, 2.2, 2.2, 1, 'T'); };
-M.kiln = (m, p) => { const w = p.w * 5, st = swing(p.a), b = Math.abs(p.w) * 1.5; for (const [y, q] of [[7.5, 1], [-7.5, -1]]) { m.limb(0, y, 17 + b, q * w * .4 + 2, y * 1.05, 10, 4, 3.4, P.iron, 'm'); m.limb(q * w * .4 + 2, y * 1.05, 10, q * w, y * 1.1, 4, 3.6, 4, P.bras2, 'm'); m.box(q * w + 1.5, y * 1.1, 2.4, 6, 4.4, 2.4, P.iron, 'm'); } m.post(0, 0, 15 + b, 5, 9, 12.6, P.iron, 'm'); m.post(0, 0, 20 + b, 14, 12.8, 12.2, 'T'); m.post(0, 0, 20.6 + b, 1.8, 13.6, 13.6, P.brass, 'm'); m.post(0, 0, 32 + b, 1.8, 13.2, 13.2, P.brass, 'm'); m.el(0, 0, 33.5 + b, 12.6, 12.6, 6.5, P.brass, 'm'); m.cyl(9, 0, 26 + b, 13.4, 0, 26 + b, 6, 5.2, P.iron, 'm'); m.cyl(13.2, 0, 26 + b, 13.8, 0, 26 + b, 4.2, 4, '#ff9b3d', 'g'); for (const y of [-2, 0, 2]) m.box(14.2, y, 26 + b, .5, .5, 4.4, P.iron); eyes(m, 11, 36 + b, 3.4, 1.5, P.lamp); m.post(-7, 5, 36 + b, 10, 2.6, 2.2, P.iron, 'm'); m.post(-7, -5, 36 + b, 8, 2.6, 2.2, P.iron, 'm'); for (const [y, s] of [[1, st], [-1, st * .5]]) { const a = -.7 + (s < 0 ? -s * 2 : s * -.1), ex = Math.cos(a) * 11, ez = Math.sin(a) * 11; m.el(0, 14 * y, 31 + b, 5.6, 5.2, 5.4, P.brass, 'm'); m.limb(0, 15.5 * y, 30 + b, ex, 18 * y, 30 + b + ez, 3.2, 3, P.iron, 'm'); m.limb(ex, 18 * y, 30 + b + ez, ex + Math.cos(a + .7) * 9, 17 * y, 30 + b + ez + Math.sin(a + .7) * 9, 4.4, 5.6, P.bras2, 'm'); } };
 
-M.grubber = (m, p) => { const { R, hx, hz } = biped(m, p, { ...GLO, s: .9, body: P.flesh, sleeve: P.flesh, legs: P.bark }); m.el(hx, 0, hz - .5, 4.4, 4.4, 4, P.pale); eyes(m, hx + 3.6, hz - .4, 1.8, 1, P.dark); cap(m, hx - .5, 0, hz + 3, 7.6); if (p.carry == null) { const c = Math.cos(R.a + 1.1), s = Math.sin(R.a + 1.1); m.limb(R.x - c * 3, R.y, R.z - s * 3, R.x + c * 8, R.y, R.z + s * 8, 1, 1.1, P.bark2); m.limb(R.x + c * 8, R.y, R.z + s * 8, R.x + c * 8 + s * 6, R.y, R.z + s * 8 - c * 6, 1.7, .5, P.bone); } load(m, p, -5.5, 17); };
-M.barkhide = (m, p) => { const { R, hx, hz } = biped(m, p, { ...GLO, s: 1.16, w: 6.4, leg: 3 }); m.el(-1, 5.5, 22, 5, 5.4, 4, P.moss, 'n'); m.el(-1, -5.5, 22, 5, 5.4, 4, P.moss, 'n'); m.el(hx + 1.6, 0, hz - 1, 4.8, 4.6, 5, P.bark, 'n'); eyes(m, hx + 5.6, hz - .2, 1.9, 1, P.bile); for (const y of [1, -1]) { m.limb(hx, 3 * y, hz + 3, hx - 1, 8 * y, hz + 9, 1.4, 1, P.bone); m.limb(hx - .6, 6 * y, hz + 6.5, hx + 4, 8.5 * y, hz + 9, 1, .5, P.bone); } cap(m, -3.5, 0, 24.5, 5.4); m.cyl(1.5, 0, 9, 2.4, 0, 14, 6, 6.4, 'T'); const c = Math.cos(R.a + 1), s = Math.sin(R.a + 1); m.limb(R.x - c * 3, R.y, R.z - s * 3, R.x + c * 13, R.y, R.z + s * 13, 1.4, 3.4, P.bark2, 'n'); for (const q of [-1, 1]) m.cyl(R.x + c * 12, R.y + q * 2, R.z + s * 12, R.x + c * 13, R.y + q * 6, R.z + s * 13 + 1, 1.2, .1, P.bone); };
 M.quillback = (m, p) => { const { R, hx, hz } = biped(m, p, { ...GLO, s: 1, lean: 3.4, body: P.flesh, sleeve: P.flesh, legs: P.bark }); m.el(-2, 0, 15, 6.6, 6.4, 7.4, P.bark, 'n'); for (let i = 0; i < 4; i++) for (let j = -2; j <= 2; j++) m.cyl(-4 + i * .8, j * 2.2, 11 + i * 3.6, -13 + i * 2.2, j * 4.2, 15 + i * 5.4, .9, .08, j & 1 ? P.bone : 'T'); m.el(hx + 2, 0, hz - 2, 4.4, 3.8, 3.8, P.flesh); m.cyl(hx + 4, 0, hz - 2.4, hx + 9.5, 0, hz - 3, 2.6, 1.2, P.pale); m.el(hx + 9.6, 0, hz - 2.8, 1.3, 1.3, 1.1, P.dark); eyes(m, hx + 5, hz - .2, 2, .9, P.dark); m.cyl(2.5, 0, 9.5, 3.4, 0, 13, 5.4, 6, 'T'); if (p.a < .5) m.cyl(R.x - 7, R.y, R.z, R.x + 9, R.y, R.z + 2, .9, .1, P.bone); };
 M.puffling = (m, p) => { const q = p.a >= 0 ? 1 + p.a * .7 : 1, b = Math.abs(p.w) * 2.4; m.limb(0, 3, 6, p.w * 4, 3.4, 1.4, 1.7, 1.6, P.pale); m.limb(0, -3, 6, -p.w * 4, -3.4, 1.4, 1.7, 1.6, P.pale); m.el(0, 0, 12 + b, 9 * q, 9 * q, 8.4 * q, 'T', 'c'); m.cyl(0, 0, 4.5 + b, 0, 0, 9 + b, 4, 7, P.pale); eyes(m, 7.6 * q, 12.6 + b, 2.7, 1.5, '#fff6d8'); eyes(m, 8.9 * q, 12.6 + b, 2.7, .8, P.dark); m.post(-1, 0, 18.4 + b, 3.4, 2.2, 3, P.bile, 'g'); };
 M.strider = (m, p) => { const w = p.w * 7, b = Math.abs(p.w) * 1.4, s = swing(p.a) * 6; for (const [x, y, q] of [[6, 6, 1], [6, -6, -1], [-7, 6, -1], [-7, -6, 1]]) { m.limb(x * .6, y * .6, 20 + b, x + q * w * .3 + Math.sign(x) * 5, y * 1.5, 24 + b, 2, 1.7, '#557a72', 'n'); m.limb(x + q * w * .3 + Math.sign(x) * 5, y * 1.5, 24 + b, x + q * w + Math.sign(x) * 6, y * 1.7, 1.2, 1.7, 1, '#456259'); m.el(x + q * w + Math.sign(x) * 6 + 1, y * 1.7, 1, 2.4, 2, 1, '#37504a'); } m.el(-1, 0, 20 + b, 12, 6.8, 6, '#557a72', 'n'); m.el(-1, 0, 23.5 + b, 8.5, 6.6, 3.8, 'T'); m.limb(9, 0, 22 + b, 16, 0, 27 + b, 3.2, 2.6, '#557a72', 'n'); m.el(19, 0, 27 + b, 5.6, 3.8, 3.2, '#6b948a', 'n'); m.cyl(21, 0, 26 + b, 28 + s * .4, 0, 24 + b, 2, .4, P.bone); eyes(m, 20, 29.4 + b, 2.8, 1.3, P.bile); m.limb(-11, 0, 20 + b, -20, 0, 25 + b, 2.2, .6, '#557a72'); rider(m, { legs: P.bark, body: P.bark, btx: 'n', body2: P.moss, head: P.pale }, 27 + b, -3); cap(m, -1.5, 0, 43 + b, 6.6); eyes(m, 2.6, 40 + b, 1.6, .8, P.dark); m.limb(-12 + s, 9, 33 + b, 27 + s, 9, 27 + b, .9, 1, P.bark2); m.cyl(25 + s, 9, 27.3 + b, 34 + s, 9, 26 + b, 2.2, .1, P.bone); m.limb(-1, 5, 35 + b, 3, 9, 31 + b, 1.8, 1.6, P.bark); };
@@ -224,16 +227,9 @@ const roof = (m, x, y, z, hx, hy, h, ay) => { m.gable(x, y, z, hx, hy, h, SLATE,
 const STONE = '#9a8f86', STONE2 = '#7d7470', PLASTER = '#d9cba6', TILE1 = 'T';
 {
   const W = BM.wick;
-  W.hall = (m, t) => { m.box(0, 2, 5, 58, 54, 5, STONE, 'b'); m.box(0, 0, 22, 42, 36, 16, PLASTER, 'n'); for (const x of [-42, 42]) for (const y of [-34, 36]) { m.post(x, y, 0, t > 1 ? 42 : 34, 10, 9, STONE, 'b'); m.post(x, y, t > 1 ? 42 : 34, 12, 11.5, .6, 'T', 's'); if (t > 2) lampPost(m, x, y, 53, 2.6); } roof(m, 0, 0, 36, 46, 41, 22); m.box(0, 37, 12, 9, 3, 12, P.leather, 'p'); m.post(0, 38, 24, .1, 9, 9, STONE2); m.box(0, 39, 25, 11, 2.4, 2, P.brass, 'm'); win(m, -24, 36.5, 22, 4, 5); win(m, 24, 36.5, 22, 4, 5); const H = [58, 74, 92][t - 1]; m.post(0, -4, 34, H - 34, 14, 11, PLASTER, 'b'); m.post(0, -4, H, 3, 14.5, 14.5, P.brass, 'm'); m.post(0, -4, H + 3, 13, 8.6, 8.6, P.lamp, 'g'); for (let i = 0; i < 6; i++) { const a = i * 1.047 + .5; m.post(Math.cos(a) * 11, -4 + Math.sin(a) * 11, H + 3, 13, 1.1, 1.1, P.brass, 'm'); } m.post(0, -4, H + 16, 14, 14.5, .8, 'T', 's'); m.el(0, -4, H + 31, 2.4, 2.4, 2.4, P.brass, 'm'); if (t > 1) { m.box(0, 44, 5, 24, 10, 6, STONE2, 'b'); m.post(-22, 50, 0, 18, 4, 3.4, STONE, 'b'); m.post(22, 50, 0, 18, 4, 3.4, STONE, 'b'); lampPost(m, -22, 50, 18); lampPost(m, 22, 50, 18); } if (t > 2) for (const x of [-30, 30]) { m.post(x, -2, 40, 30, 6, 5, PLASTER, 'b'); m.post(x, -2, 70, 13, 8, .5, P.brass, 'm'); } };
-  W.farm = m => { m.post(-8, -6, 0, 24, 15, 14, PLASTER, 'p'); m.post(-8, -6, 24, 1.6, 16, 16, P.brass, 'm'); m.post(-8, -6, 25.5, 15, 17, 1, 'T', 's'); m.box(-8, 9, 7, 4, 1.4, 7, P.leather, 'p'); m.box(15, 10, 6, 11, 12, 6, P.leather, 'p'); m.gable(15, 10, 12, 13, 14, 8, 'T', 's'); for (const [x, y] of [[-20, 20], [-11, 23], [-3, 21]]) { m.el(x, y, 4.4, 4.4, 4.4, 5, '#d8bd72', 'n'); } m.el(9, 24, 3, 3.4, 3.4, 3, '#d9762e', 'n'); };
-  W.barracks = m => { m.box(-14, -8, 14, 30, 26, 14, PLASTER, 'n'); m.box(-14, -8, 4, 31, 27, 4, STONE, 'b'); for (const x of [-42, -24, -4, 14]) m.box(x, 18.5, 17, 1.4, 1, 12, P.leather); roof(m, -14, -8, 28, 34, 31, 19); m.box(-14, 19, 9, 7, 1.6, 9, P.leather, 'p'); win(m, -33, 18.6, 18); win(m, 5, 18.6, 18); m.post(31, -20, 0, 44, 12, 11, STONE, 'b'); m.post(31, -20, 44, 3, 13.4, 13.4, STONE2, 'b'); for (let i = 0; i < 6; i++) { const a = i * 1.047; m.box(31 + Math.cos(a) * 11.5, -20 + Math.sin(a) * 11.5, 49, 2.6, 2.6, 2.6, STONE2); } banner(m, 31, -20, 46, 20); m.box(22, 26, 1, 24, 18, 1, '#a88c62', 'n'); for (const x of [10, 24, 38]) { m.post(x, 24, 0, 13, 1.4, 1.2, P.leather); m.el(x, 24, 12, 3.4, 3.4, 5, '#d8bd72', 'n'); } m.box(24, 40, 8, 16, .8, .8, P.leather); for (const x of [12, 20, 28, 36]) m.cyl(x, 41, 0, x, 39.4, 17, .6, .5, P.steel, 'm'); };
-  W.mill = m => { m.box(-10, -10, 13, 28, 24, 13, P.leather, 'l'); m.box(-10, -10, 3, 30, 26, 3, STONE, 'b'); roof(m, -10, -10, 26, 33, 29, 18, true); m.box(-10, 15, 9, 9, 1, 9, P.dark); m.cyl(24, -8, 21, 30, -8, 21, 19, 19, P.bras2, 'm'); m.cyl(30, -8, 21, 31, -8, 21, 12, 12, P.leather); for (let i = 0; i < 12; i++) { const a = i * .5236; m.box(27, -8 + Math.cos(a) * 20, 21 + Math.sin(a) * 20, 2.6, 1.6, 1.6, P.brass, 'm'); } m.box(8, 34, 5, 32, 7, 1.4, P.leather, 'p'); m.cyl(10, 34, 8, 13, 34, 8, 9.5, 9.5, P.steel, 'm'); m.cyl(-18, 34, 9, 7, 34, 9, 3.6, 3.6, '#a87a4a', 'n'); for (const [x, z] of [[-36, 4], [-28, 4], [-32, 10.6]]) m.cyl(x, 24, z, x, 44, z, 4, 4, '#a87a4a', 'n'); };
-  W.smithy = m => { m.box(4, -6, 15, 34, 28, 15, STONE, 'b'); m.pyr(4, -6, 30, 38, 32, 17, SLATE, 's'); m.pyr(4, -6, 39, 19, 16.4, 9, 'T', 's'); m.post(-28, -18, 0, 60, 11, 7.5, '#8b5a48', 'b'); m.post(-28, -18, 60, 3, 9, 9, P.iron, 'm'); m.el(-28, -18, 62.5, 6, 6, 2, '#ff8a35', 'g'); m.box(6, 22.5, 10, 11, 1, 10, P.iron); m.box(6, 23.3, 8, 8, 1, 7, '#ff9b3d', 'g'); m.box(32, 34, 3, 6, 5, 3, P.leather); m.box(32, 34, 9, 7, 3.4, 2, P.iron, 'm'); m.box(32, 34, 6.5, 3, 2.4, 1.6, P.iron, 'm'); m.post(-26, 32, 0, 9, 8, 8.6, P.leather, 'p'); m.post(-26, 32, 8.8, .4, 7.4, 7.4, P.aether, 'g'); m.post(26, -8, 40, 12, 3, 3, P.brass, 'm'); };
-  W.tower = m => { m.post(0, 0, 0, 7, 17, 15, STONE2, 'b'); m.post(0, 0, 6, 40, 12.5, 10.5, STONE, 'b'); m.post(0, 0, 45, 5, 11, 15.5, P.leather, 'p'); m.post(0, 0, 50, 3, 16, 16, 'T'); for (let i = 0; i < 5; i++) { const a = i * 1.2566 + .3; m.post(Math.cos(a) * 12, Math.sin(a) * 12, 53, 13, 1.2, 1.2, P.leather); } m.post(0, 0, 53, 2, 5, 5, P.brass, 'm'); m.cyl(-7, 2, 58, 13, 7, 58, 1.6, 1.3, P.leather); m.limb(9, 6, 58, 1, 15, 58, 1.1, .9, P.steel, 'm'); m.limb(9, 6, 58, 13, -4, 58, 1.1, .9, P.steel, 'm'); m.post(0, 0, 66, 15, 17.5, .8, 'T', 's'); win(m, 0, 12, 26, 1.6, 4); };
   W.siphon = m => { m.post(0, 2, 0, 6, 36, 34, STONE, 'b'); m.post(0, 2, 6, 2, 20, 20, P.aether, 'g'); for (const [x, y] of [[-26, -18], [26, -18], [-26, 24], [26, 24]]) m.limb(x, y, 4, x * .2, y * .2, 52, 3, 2.2, P.bras2, 'm'); m.post(0, 0, 14, 26, 13, 13, P.brass, 'm'); m.post(0, 0, 20, 4, 14, 14, 'T'); m.post(0, 0, 33, 4, 14, 14, 'T'); m.el(0, 0, 40, 13, 13, 8, P.brass, 'm'); m.post(0, 0, 48, 14, 3, 3, P.iron, 'm'); m.el(0, 0, 64, 5.4, 5.4, 5.4, P.aether, 'g'); m.limb(13, 6, 18, 31, 14, 18, 3.4, 3.4, P.bras2, 'm'); m.limb(31, 14, 18, 31, 14, 4, 3.4, 3.4, P.bras2, 'm'); m.cyl(-10, 13, 26, -10, 15.4, 26, 5, 5, P.cream); };
   W.stable = m => { m.box(-6, -16, 11, 38, 20, 11, P.leather, 'p'); roof(m, -6, -16, 22, 42, 25, 17); for (const x of [-32, -6, 20]) { m.box(x, 4.6, 8, 8, 1, 8, P.dark); m.box(x, 5.4, 4.5, 8, .8, 4.5, PLASTER, 'p'); } for (let i = 0; i < 8; i++) { m.post(-42 + i * 12, 42, 0, 10, 1.4, 1.4, P.leather); } m.box(0, 42, 7, 43, .8, 1, P.leather); m.box(0, 42, 3.4, 43, .8, 1, P.leather); for (const y of [12, 22, 32]) { m.post(-43, y, 0, 10, 1.4, 1.4, P.leather); m.post(42, y, 0, 10, 1.4, 1.4, P.leather); } m.box(-12, 28, 3, 12, 4, 3, STONE2, 'b'); m.box(-12, 28, 6, 10, 2.6, .5, '#5fa0b8', 'g'); m.el(24, 24, 5, 8, 7, 6, '#d8bd72', 'n'); banner(m, 34, -20, 24, 24); };
   W.sanctum = m => { m.post(0, 0, 0, 6, 42, 40, STONE, 'b'); m.post(0, -4, 6, 24, 27, 26, PLASTER, 'n'); for (let i = 0; i < 8; i++) { const a = i * .785 + .39; m.post(Math.cos(a) * 33, -4 + Math.sin(a) * 33, 6, 24, 2.8, 2.4, P.cream); } m.post(0, -4, 30, 4, 37, 36, STONE, 'b'); m.el(0, -4, 34, 32, 32, 22, 'T', 's'); m.post(0, -4, 54, 5, 8, 8, P.brass, 'm'); m.cyl(-3, -2, 70, 3, 2, 70, 12.5, 12.5, P.brass, 'm'); m.cyl(-4, -2.6, 70, 4, 2.6, 70, 10.4, 10.4, P.lamp, 'g'); m.box(0, 23.5, 15, 7, 1.6, 9, P.leather, 'p'); win(m, -15, 21, 19, 2.4, 6); win(m, 15, 21, 19, 2.4, 6); };
-  W.aviary = m => { m.box(-10, -4, 12, 26, 24, 12, STONE, 'b'); m.box(-10, -4, 32, 23, 21, 10, P.leather, 'p'); roof(m, -10, -4, 42, 28, 26, 16, true); m.box(-10, 17.5, 32, 10, 1, 8, P.dark); m.box(-10, 28, 24, 14, 12, 1.4, P.leather, 'p'); for (const x of [-22, 2]) m.post(x, 38, 0, 24, 1.6, 1.4, P.leather); m.post(32, 4, 0, 62, 2.4, 1.6, P.leather); m.hull(32, 4, 66, 26, [[0, .5, .86, 1], [0, -.5, -.86, 1], [.7, 0, .7, 11], [-.7, 0, .7, 11], [.8, .3, -.5, 14], [-.8, .3, -.5, 14]], 'T'); m.limb(32, 6, 54, 38, 14, 40, .7, .5, P.cream); m.el(38, 14, 40, 2.4, 1.2, 1.6, P.brass, 'm'); m.limb(38, 14, 40, 33, 20, 28, .7, .5, P.cream); win(m, -28, 20.4, 13); win(m, 8, 20.4, 13); };
 
   const G = BM.gloam; const roots = (m, r, n, z = 6, w = 4, off = 0) => { for (let i = 0; i < n; i++) { const a = i * 6.283 / n + off; m.limb(Math.cos(a) * r * .55, Math.sin(a) * r * .55, z, Math.cos(a) * r, Math.sin(a) * r * .95, 1, w, w * .35, P.bark2, 'n'); } };
   const shroom = (m, x, y, z, h, r, c = 'T', q = .55) => { m.post(x, y, z, h, r * .34, r * .28, P.pale, 'n'); cap(m, x, y, z + h, r, c, q); }; const glowEye = (m, x, y, z, r = 3) => { m.el(x, y, z, r, 1.4, r * 1.2, P.bile, 'g'); };

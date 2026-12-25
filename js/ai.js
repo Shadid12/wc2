@@ -58,6 +58,12 @@ class Brain {
       if (g.missing(p, B[t].req).length) continue; const cost = B[t].cost; if (!this.ok(cost)) { cost.forEach((c, i) => this.reserve[i] = Math.max(this.reserve[i], c)); break; }
       const s = this.spot(t); if (!s) continue; const u = this.W.filter(u => !u.hidden && (!u.order || u.order.t === 'harvest')).sort((a, b) => Math.hypot(a.tx - s[0], a.ty - s[1]) + (a.carry ? 6 : 0) - Math.hypot(b.tx - s[0], b.ty - s[1]) - (b.carry ? 6 : 0))[0]; if (u) g.order([u], { t: 'build', b: t, x: s[0], y: s[1] }); break;
     }
+    // Concord: put spare ore into one granary at a time. It pays back slowly, so buying early costs matches
+    if (this.d.up && p.tier >= 2 && g.time > 420 && p.res[0] > 500 && !this.Bs.some(b => b.type === 'farm' && b.q.length)) { const b = this.Bs.find(b => b.type === 'farm' && b.done && tierUp(b, p.f)); if (b && this.ok(tierUp(b, p.f).cost)) g.enqueue(b, 't'); }
+    if (this.d.up && p.tier >= 2 && p.res[0] > 400 && !this.Bs.some(b => b.type === 'tower' && b.q.length)) {
+      const tower = this.Bs.find(b => b.type === 'tower' && b.done && tierUp(b, p.f));
+      if (tower && this.ok(tierUp(tower, p.f).cost)) g.enqueue(tower, 't');
+    }
     const h = this.hall; if (h.type !== 'hall' || h.q.some(q => q.k === 't')) return; const T = B.hall.tiers[h.tier];
     if (T && this.W.length >= 11 && p.have.smithy && this.A.length >= 4 && (h.tier === 1 || (p.have.siphon && g.time > 420))) { if (g.enqueue(h, 't')) T.cost.forEach((c, i) => this.reserve[i] = Math.max(this.reserve[i], c)); }
   }
@@ -66,7 +72,7 @@ class Brain {
     const g = this.g, p = this.p, F = FACTIONS[p.f], T = g.time; const danger = p.raid && T - p.raid.t < 15, broke = this.mineD > 14 && this.reserve[0] > 0, weak = !broke && (danger || this.A.length < 3);
     for (const h of this.Bs) if (h.type === 'hall' && h.done && !h.q.length) { const queued = this.Bs.reduce((a, b) => a + b.q.filter(q => q.id === F.worker).length, 0); if (this.W.length + queued < this.d.workers + (this.cnt('hall', 1) > 1 ? 4 : 0) && this.ok(U[F.worker].cost, this.W.length < 14)) g.enqueue(h, 'u', F.worker); }
     const by = {}; for (const u of this.A) by[u.d.cls] = (by[u.d.cls] || 0) + 1; const goal = { melee: 5, ranged: 5, scout: T < 240 ? 1 : 0, bomb: T > 300 ? 1 : 0, cav: 4, siege: 2, caster: 2, air: 2.5, heavy: 2 };
-    for (const b of this.Bs) { if (!b.done || b.q.length > (p.res[0] > 700 ? 1 : 0)) continue; const opts = F.units.map(i => U[i]).filter(d => d.from === b.type && d.cls !== 'worker' && !g.missing(p, d.req).length && goal[d.cls]).sort((x, y) => (by[x.cls] || 0) / goal[x.cls] - (by[y.cls] || 0) / goal[y.cls]); for (const d of opts.slice(0, 2)) if (this.ok(d.cost, weak)) { if (!g.enqueue(b, 'u', d.id)) by[d.cls] = (by[d.cls] || 0) + 1; break; } }
+    for (const b of this.Bs) { if (!b.done || b.q.length > (p.res[0] > 700 ? 1 : 0)) continue; const opts = F.units.map(i => U[i]).filter(d => d.from === b.type && d.cls !== 'worker' && !g.missing(p, d.req).length && goal[d.cls]).sort((x, y) => (by[x.cls] || 0) / goal[x.cls] - (by[y.cls] || 0) / goal[y.cls] || (weak ? x.cost[0] - y.cost[0] : y.dmg - x.dmg)); for (const d of opts.slice(0, 2)) if (this.ok(d.cost, weak)) { if (!g.enqueue(b, 'u', d.id)) by[d.cls] = (by[d.cls] || 0) + 1; break; } }
     if (this.d.up && this.A.length > 6) for (const b of this.Bs) if (b.done && ['smithy', 'mill', 'sanctum'].includes(b.type) && !b.q.length) for (const r of Object.values(UP)) { if (r.at !== b.type || (r.f && r.f !== p.f)) continue; const l = p.up[r.id] || 0; if (l < r.max && this.ok(r.cost[l]) && !g.enqueue(b, 'r', r.id)) break; }
   }
   war() {

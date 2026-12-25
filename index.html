@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <title>Gloamwick</title>
-<meta name="claude:search" content="Gloamwick is a single-player real-time strategy game in the classic 1990s style. Lead the marshfolk and Wicker Kin of the Wick Concord or the fungal Gloamroot, gather ore, timber and aether, build a base, train an army and destroy up to three computer opponents. Pre-rendered look, fog of war, minimap, hotkeys.">
+<meta name="claude:search" content="Gloamwick is a single-player real-time strategy game in the classic 1990s style. Lead the marshfolk and Wicker Kin of the Wicker Concord or the fungal Gloamroot, gather ore, timber and aether, build a base, train an army and destroy up to three computer opponents. Pre-rendered look, fog of war, minimap, hotkeys.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grenze+Gotisch:wght@500;700&family=Grenze:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grenze+Gotisch:wght@500;700;800&family=Grenze:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap">
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="menu.css">
 </head>
@@ -36,37 +36,83 @@
 </div>
 
 <main id="menu" data-screen="home">
+  <canvas id="menuArt" aria-hidden="true"></canvas>
   <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
     <defs>
-      <linearGradient id="gilt" x2=".25" y2="1"><stop stop-color="#fff3b3"/><stop offset=".42" stop-color="#c79547"/><stop offset=".68" stop-color="#f9da86"/><stop offset="1" stop-color="#93602d"/></linearGradient>
-      <path id="bough" d="M112 96C77 88 50 69 40 32C57 69 81 82 112 88ZM83 84Q62 85 53 75Q72 74 83 84M72 77Q49 76 41 63Q58 64 72 77M58 64Q39 63 29 47Q47 50 58 64M48 50Q29 44 26 26Q42 35 48 50M42 36Q25 21 34 6Q43 19 42 36M77 77Q77 56 64 49Q63 66 77 77M62 65Q65 46 54 37Q50 51 62 65M51 50Q55 32 46 24Q42 35 51 50"/>
+      <linearGradient id="gilt" x1="0" y1="0" x2=".3" y2="1"><stop stop-color="#fff5c0"/><stop offset=".4" stop-color="#d8a24a"/><stop offset=".7" stop-color="#ffe194"/><stop offset="1" stop-color="#8d5a24"/></linearGradient>
+      <linearGradient id="willowG" x1="0" y1="1" x2=".8" y2="0"><stop stop-color="#7c6234"/><stop offset=".45" stop-color="#86a852"/><stop offset=".8" stop-color="#cde08a"/><stop offset="1" stop-color="#f4df9a"/></linearGradient>
+      <linearGradient id="gloamG" x1="1" y1="1" x2=".2" y2="0"><stop stop-color="#6b3b5b"/><stop offset=".48" stop-color="#9e5a8c"/><stop offset=".82" stop-color="#c9e25a"/><stop offset="1" stop-color="#e9f89c"/></linearGradient>
+      <linearGradient id="aetherG" x1="0" y1="1" x2="0" y2="0"><stop stop-color="#2ea89c"/><stop offset=".55" stop-color="#66eedc"/><stop offset="1" stop-color="#dcfff9"/></linearGradient>
       <symbol id="lamp" viewBox="0 0 100 110">
         <g fill="none" stroke="currentColor" stroke-width="3"><circle cx="50" cy="16" r="9"/><path d="M24 41L50 22 76 41 67 88 50 102 33 88ZM24 41H76M33 88H67M34 41L39 88M66 41L61 88"/></g>
         <path fill="currentColor" d="M15 41L50 17 85 41 50 32ZM26 88H74L50 105ZM50 46C54 59 63 67 56 78C53 83 46 83 43 78C36 69 49 59 50 46"/>
       </symbol>
       <symbol id="tree" viewBox="0 0 100 110"><path fill="currentColor" d="M50 3Q57 20 52 34Q66 26 70 13Q72 32 55 44L53 59Q74 53 80 33L78 18L84 30L97 22L87 37Q82 60 55 69Q56 84 86 95L64 92L72 104L53 91L50 108L46 91L26 104L35 91L12 96Q43 82 44 68Q18 61 13 36L3 22L17 31L22 18L20 36Q26 52 46 59L44 44Q28 32 29 13Q33 25 48 34Q43 21 50 3M13 55Q4 57 4 46Q12 45 13 55M87 55Q88 45 96 46Q96 57 87 55M30 44Q19 35 26 29Q33 32 30 44M70 44Q67 32 74 29Q81 35 70 44"/></symbol>
+      <symbol id="cornerVine" viewBox="0 0 64 64">
+        <path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M3 58V14Q3 3 14 3H58M9 44V17Q9 9 17 9H44M9 28Q18 24 22 15M28 9Q24 18 15 22"/>
+        <path fill="currentColor" opacity=".85" d="M22 6Q29 2 35 6Q29 10 22 6ZM6 22Q2 29 6 35Q10 29 6 22Z"/>
+        <polygon fill="#66eedc" points="13,7 17,13 13,19 9,13"/>
+        <circle fill="#ffd978" cx="25" cy="14" r="1.7"/><circle fill="#c9e25a" cx="14" cy="25" r="1.7"/>
+      </symbol>
       <symbol id="swords" viewBox="0 0 32 32"><path d="M5 3L10 5 25 22 22 25 5 8Z M18 26L26 18M24 24L29 29M27 28L28 27M12 20L7 25 5 23 10 17M18 10L23 5 29 3 27 9 21 14M5 18L14 27M8 24L3 29"/></symbol>
       <symbol id="eye" viewBox="0 0 32 32"><path d="M2 16Q16 -3 30 16Q16 35 2 16Z"/><circle cx="16" cy="16" r="6"/><circle cx="16" cy="16" r="2" fill="currentColor"/></symbol>
       <symbol id="book" viewBox="0 0 32 32"><path d="M16 9Q10 4 2 6V25Q10 23 16 28Q22 23 30 25V6Q22 4 16 9V28M6 11L12 13M6 16L12 18M26 11L20 13M26 16L20 18"/></symbol>
+      <symbol id="scroll" viewBox="0 0 32 32"><path d="M8 5A3 3 0 0 0 5 8V23A3 3 0 0 0 8 26H23A3 3 0 0 0 26 23V9L21 5ZM21 5V10H26M10 14H21M10 19H18"/><circle cx="11" cy="9.5" r="1.2" fill="currentColor"/></symbol>
       <symbol id="gear" viewBox="0 0 32 32"><path d="M13 2H19L20 6 23 7 27 6 30 11 27 14V18L30 21 27 26 23 25 20 26 19 30H13L12 26 9 25 5 26 2 21 5 18V14L2 11 5 6 9 7 12 6Z"/><circle cx="16" cy="16" r="5"/></symbol>
       <symbol id="expand" viewBox="0 0 32 32"><path d="M3 12V4H12M20 4H29V12M29 20V28H20M12 28H3V20"/></symbol>
     </defs>
   </svg>
-  <div class="frame" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+  <div class="frame" aria-hidden="true">
+    <i><svg viewBox="0 0 64 64"><use href="#cornerVine"/></svg></i>
+    <i><svg viewBox="0 0 64 64"><use href="#cornerVine"/></svg></i>
+    <i><svg viewBox="0 0 64 64"><use href="#cornerVine"/></svg></i>
+    <i><svg viewBox="0 0 64 64"><use href="#cornerVine"/></svg></i>
+  </div>
   <div id="home">
     <header class="wordmark">
-      <svg viewBox="0 0 224 110" aria-hidden="true">
-        <g fill="url(#gilt)"><use href="#bough"/><use href="#bough" transform="translate(224 0) scale(-1 1)"/></g>
-        <path d="M112 0L114 14 112 20 110 14ZM76 9L96 27 93 28ZM148 9L128 27 131 28ZM65 33L83 39 83 42ZM159 33L141 39 141 42Z" fill="#e3b667"/>
-        <use href="#lamp" x="72" y="14" width="80" height="88"/>
+      <svg class="herald" viewBox="0 0 260 118" aria-hidden="true">
+        <!-- Left bough: woven green-gold willow shoots & marsh reeds of the Wicker Concord -->
+        <g fill="none" stroke="url(#willowG)" stroke-linecap="round">
+          <path stroke-width="3" d="M126 102C88 98 54 78 38 38"/>
+          <path stroke-width="2.1" d="M114 96C82 86 60 64 52 24"/>
+          <path stroke-width="1.6" d="M96 90C70 84 44 72 26 52"/>
+        </g>
+        <g fill="url(#willowG)">
+          <path d="M37 37Q24 27 29 14Q40 24 37 37ZM52 24Q44 12 52 3Q59 13 52 24ZM45 55Q28 52 24 38Q39 42 45 55ZM60 47Q53 33 60 22Q67 34 60 47ZM63 73Q44 74 36 62Q53 61 63 73ZM76 66Q72 50 80 41Q85 53 76 66ZM84 86Q66 90 56 80Q73 77 84 86Z"/>
+          <rect x="21" y="50" width="4.2" height="14" rx="2.1" transform="rotate(-36 23 57)" fill="#b98543"/>
+        </g>
+        <!-- Right bough: gnarled Gloamroot tendrils, mushroom caps & waking spores -->
+        <g fill="none" stroke="url(#gloamG)" stroke-linecap="round">
+          <path stroke-width="3.1" d="M134 102C172 98 206 78 222 36"/>
+          <path stroke-width="2" d="M148 96C178 85 198 63 206 25"/>
+          <path stroke-width="1.6" d="M165 90C191 84 215 71 233 50"/>
+        </g>
+        <g fill="url(#gloamG)">
+          <path d="M196 30C196 19 218 19 218 30Z M211 45C211 35 233 35 233 45Z M180 56C180 47 200 47 200 56Z M216 68C216 59 236 59 236 68Z M168 79C168 71 186 71 186 79Z"/>
+          <circle cx="207" cy="12" r="2.4" fill="#d9f26e"/><circle cx="229" cy="26" r="2" fill="#e882d8"/><circle cx="239" cy="54" r="1.8" fill="#d9f26e"/><circle cx="192" cy="39" r="1.7" fill="#66eedc"/>
+        </g>
+        <!-- Radiant halo rays & central Brass Lamphouse Lantern with Split Dual-Wick Flame -->
+        <path d="M130 3L132.5 16 130 22 127.5 16ZM97 13L113 28 110 30ZM163 13L147 28 150 30ZM84 36L100 42 99 45ZM176 36L160 42 161 45Z" fill="#f0c978" opacity=".85"/>
+        <g transform="translate(92 15)">
+          <g fill="none" stroke="url(#gilt)" stroke-width="2.6">
+            <circle cx="38" cy="13" r="7"/>
+            <path d="M17 34L38 18 59 34 52 74 38 86 24 74ZM17 34H59M24 74H52M26 34L30 74M50 34L46 74"/>
+          </g>
+          <path fill="url(#gilt)" d="M10 34L38 14 66 34 38 27ZM19 74H57L38 89Z"/>
+          <!-- Split wick: golden Concord hearth-flame & turquoise Aether-flame -->
+          <path fill="#ffd978" d="M35 39C31 50 25 57 30 66C32 70 37 70 38 66C40 59 34 51 35 39Z"/>
+          <path fill="url(#aetherG)" d="M42 41C46 51 51 57 46 66C44 70 39 70 38 66C37 59 42 52 42 41Z"/>
+        </g>
       </svg>
       <h1>Gloamwick</h1>
+      <p class="tagline">Of Woven Willow, Lantern Flame &amp; Waking Spore</p>
       <div class="filigree" aria-hidden="true"><i></i></div>
     </header>
     <nav aria-label="Main menu">
       <button id="skirmish" class="primary"><svg aria-hidden="true"><use href="#swords"/></svg>Skirmish</button>
       <button id="watch"><svg aria-hidden="true"><use href="#eye"/></svg>Watch Battle</button>
-      <button id="how"><svg aria-hidden="true"><use href="#book"/></svg>How to Play</button>
+      <button id="lore" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#book"/></svg>World &amp; Lore</button>
+      <button id="how" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#scroll"/></svg>How to Play</button>
       <button id="options"><svg aria-hidden="true"><use href="#gear"/></svg>Options</button>
     </nav>
     <footer><button data-fs><svg aria-hidden="true"><use href="#expand"/></svg><span>Full screen</span></button><button id="credits">Credits</button></footer>
@@ -85,7 +131,7 @@
       <label>Your colour<select id="oC"><option value="0">Blue</option><option value="1">Red</option><option value="2">Gold</option><option value="3">Violet</option></select></label>
     </div>
     <div class="go">
-      <button id="wickLore" type="button" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#book"/></svg>Wick Concord lore</button>
+      <button id="wickLore" type="button" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#book"/></svg><span>Wicker Concord lore</span></button>
       <button id="back" type="button">Back</button><button id="play" class="primary" type="submit">Start battle</button>
     </div>
   </form>
@@ -103,7 +149,7 @@
 
 <template id="wickTale">
   <article class="tale">
-    <div class="sectionTitle">Wick Concord</div>
+    <div class="sectionTitle">Wicker Concord</div>
     <h2 tabindex="-1">The Second Wick</h2>
     <p>In Lowmarsh it used to take two people to bring a grievance before the Lamphouse. One to speak and one to swear the first was telling the truth. Married folk thought this a splendid arrangement.</p>
     <p>Nell sold smoked eels. She lived alone, and every spring the river came in at her front door and went out through the smokehouse. For six years she’d been trying to get the village to raise the bank.</p>
@@ -116,14 +162,43 @@
     <p>That summer the baker sent the sisters a loaf every Friday. His wife, who had three sisters of her own, used to linger at the gate to hear Nell and Bess laughing in the kitchen.</p>
     <p>By autumn half the parish wanted a wicker relation and the other half wanted a law against them. Several households wanted both.</p>
     <p>The trouble came when the miller tried to sell his wicker son along with the mill. Bess rang the Lamphouse bell. From every village along the spillway came the Wicker Kin, each carrying a lamp with a single wick. They sat down across the mill door. They stayed through haying. They stayed through harvest.</p>
-    <p>When the grain carts backed up as far as the chapel, the villages signed the Wick Concord. One lamp, one voice, whether born or woven. No one could be bought or sold. The miller’s son went off to sea.</p>
+    <p>When the grain carts backed up as far as the chapel, the villages signed the Wicker Concord. One lamp, one voice, whether born or woven. No one could be bought or sold. The miller’s son went off to sea.</p>
     <p>There’s an old riddle children still tell in Lowmarsh. How do you tell a Clockhound from a wicker dog in the dark? <em>Whistle. The brass one comes.</em></p>
     <h3 class="sectionTitle">The willow beds</h3>
-    <p>Every winter the Harvesters cut the willows down to stumps. The straight rods that spring up in their place are supple enough for a Lampmender to weave a new finger onto a wounded hand. The finest patch in each village is set aside for families hoping for a child.</p>
+    <p>Every winter the Harvesters cut the willows down to stumps. The straight rods that spring up in their place are supple enough for a Basket Maker to weave a new finger onto a wounded hand. The finest patch in each village is set aside for families hoping for a child.</p>
     <p>This spring the rods came up furred with white. Under every stump, the Gloamroot had planted a clutch of sleeping Pufflings.</p>
     <p>The Concord sent Warriors to guard the willow beds, each shield lit from a family lamp. Across the spillway the Mire Seers posted guards of their own.</p>
     <p>On either bank, in two quite different tongues, the sentries give the same warning.</p>
     <p>“Mind where you tread. The little ones are in there.”</p>
+  </article>
+</template>
+
+<template id="gloamTale">
+  <article class="tale">
+    <div class="sectionTitle">Gloamroot</div>
+    <h3>The Old Bargain</h3>
+    <p>Long before the first stone bank was raised in Lowmarsh, the peat belonged to the Worldroot — not one tree, really, so much as every root in the mire remembering it was cousins with the rest.</p>
+    <p>Nothing in a Gloamroot hollow is carpentered. A Grubber presses a warm spore-gall into wet moss and hums to it. By daybreak a Cap Garden or a Thorn Den has shouldered up out of the bog on its own, though three or four Grubbers fussing round the roots can coax it tall before noon.</p>
+    <p>For centuries the marshfolk kept to their eel weirs and the Gloamroot kept to the deep timber. If a winter flood carried off a footbridge, a willow root sometimes grew across the ditch by May, and polite villagers left a basket of river-silt on the stump and asked no questions.</p>
+    <p>The quarrel began when Foundry chimneys went up along the edge of Rustwood and the great circular saws started biting past the pollarded willow beds into old heartwood.</p>
+    <p>At the standing stones of the Mire Shrine, the Seers brewed spore-broth and knocked three times on the hollow oaks. Up out of the leaf-mould rose the Elderstumps — ancient trees that had not bothered with legs since the last great freeze, their living bark closing over axe-notches almost as fast as iron can make them.</p>
+    <h3 class="sectionTitle">Spore and wing</h3>
+    <p>Where the Gloamroot marches, the fen marches with it. Barkhides swing clubs knotted with bog-bone, Quillbacks loose volleys of hardened spines into the mist, and long-shanked Bogstriders bound across black water where no shod horse can keep its footing. Overhead drift the Duskmoths, broad as eel-skiffs, shaking caustic dust from wings patterned like owl eyes.</p>
+    <p>Ask a Mire Seer about the Pufflings tucked beneath the Concord’s willow stumps and you will get a very patient look. Cut stumps rot cold, they explain, unless a clutch is laid under the bark to turn winter damp into sweet loam.</p>
+    <p><em>They were only mending the wood. Then somebody brought an axe.</em></p>
+  </article>
+</template>
+
+<template id="marshTale">
+  <article class="tale">
+    <div class="sectionTitle">The Contested Fens</div>
+    <h3>Three Lands, Three Lifebloods</h3>
+    <p>Every skirmish in Gloamwick turns on three gifts drawn from the mire: <strong>Ore</strong> pried from warm amber-veined seams, <strong>Timber</strong> harvested from marsh groves, and shimmering turquoise <strong>Aether</strong> breathed up from fissures in the deep bog.</p>
+    <p>The Wicker Concord caps those fissures with brass Aether Pumps, bottling the vapour to light split wicks, mend woven limbs and loft Storm Kites into the thunderheads. The Gloamroot grows living Aether Gills over the same vents, drinking the mist straight into Mire Shrines and Moth Cocoons.</p>
+    <h3 class="sectionTitle">Lowmarsh, Rustwood &amp; Frostfen</h3>
+    <p><strong>Lowmarsh</strong> — Dikes, spillways and pollarded willow beds veiled in evening reed-smoke, where brass Lamphouses shine across black water toward the first glowing mushroom rings.</p>
+    <p><strong>Rustwood</strong> — Copper-leafed autumn groves where iron seams stain the creeks gold and ancient Elderstumps drowse among fallen boles.</p>
+    <p><strong>Frostfen</strong> — Rime-bound flats at the northern rim of the mire, where open aether vents steam through the snow and lantern light carries for miles across frozen sedge.</p>
   </article>
 </template>
 
@@ -133,10 +208,28 @@
 <script src="js/ai.js"></script>
 <script src="js/r3d.js"></script>
 <script src="js/models.js"></script>
+<script src="js/harvesterfall.js"></script>
+<script src="js/wickhall.js"></script>
 <script src="js/warrior.js"></script>
+<script src="js/swordsman.js"></script>
+<script src="js/crossbowman.js"></script>
+<script src="js/thumper.js"></script>
+<script src="js/knight.js"></script>
+<script src="js/wickergiant.js"></script>
+<script src="js/basketmage.js"></script>
+<script src="js/barkhide.js"></script>
+<script src="js/grubber.js"></script>
+<script src="js/stormkite.js"></script>
+<script src="js/wickmill.js"></script>
+<script src="js/wickfoundry.js"></script>
+<script src="js/wickstable.js"></script>
+<script src="js/wicktower.js"></script>
+<script src="js/wickloft.js"></script>
+<script src="js/wicktown.js"></script>
 <script src="js/fire.js"></script>
 <script src="js/view.js"></script>
 <script src="js/audio.js"></script>
+<script src="js/menu.js"></script>
 <script src="js/ui.js"></script>
 </body>
 </html>
