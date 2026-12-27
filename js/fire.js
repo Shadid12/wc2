@@ -6,7 +6,7 @@ const Fire = (() => {
   const h2 = (a, b) => R3.hash3(a | 0, b | 0, 7);
   const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 
-  const bmp = c => R3.bitmap(c.getContext('2d').getImageData(0, 0, c.width, c.height)); // bitmaps stay on the GPU; canvases can be re-uploaded every frame
+  const bmp = c => R3.bitmap(c.getContext('2d').getImageData(0, 0, c.width, c.height));
 
   // ---------- flame sheets. The noise tiles vertically, so scrolling it a whole number of tiles per loop repeats seamlessly
   const PX = 16, PY = 16, lat = Array.from({ length: PX * PY }, (_, i) => R3.hash3(i, 11, 3));

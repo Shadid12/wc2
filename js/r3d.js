@@ -252,7 +252,14 @@ const R3 = (() => {
     }
     return bitmap(img);
   }
-  // ImageBitmaps stay on the GPU; plain canvases may be re-uploaded every frame
-  function bitmap(img) { if (typeof OffscreenCanvas === 'undefined') { const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; c.getContext('2d').putImageData(img, 0, 0); return c; } const c = new OffscreenCanvas(img.width, img.height); c.getContext('2d').putImageData(img, 0, 0); return c.transferToImageBitmap(); }
+  // Keep the source pixels in system memory. A GPU reset can leave transferred
+  // GPU-backed bitmaps permanently transparent even after the world canvas recovers.
+  function bitmap(img) {
+    const offscreen = typeof OffscreenCanvas !== 'undefined';
+    const c = offscreen ? new OffscreenCanvas(img.width, img.height) : document.createElement('canvas');
+    if (!offscreen) { c.width = img.width; c.height = img.height; }
+    c.getContext('2d', { willReadFrequently: true }).putImageData(img, 0, 0);
+    return offscreen ? c.transferToImageBitmap() : c;
+  }
   return { Model, render, bitmap, noise3, hash3, K };
 })();

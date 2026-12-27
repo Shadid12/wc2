@@ -1,7 +1,43 @@
 // Everything that turns game state into pixels: sprite cache, terrain chunks,
 // fog, particles and the world renderer.
 const View = (() => {
-  const SS = 2, sprites = new Map(), icons = new Map(); let queue = [], theme = 'heath';
+  const SS = 2, icons = new Map(); let queue = [], theme = 'heath';
+  // Limit both the number of image resources and their raw RGBA storage. Large
+  // poses can exhaust memory well before the browser runs out of image handles.
+  const MAX_SPRITES = 4096, MAX_BYTES = 192 * 1024 * 1024;
+  const pixels = c => c.width * c.height * 4;
+  const sprites = {
+    entries: new Map(), bytes: 0,
+    get size() { return this.entries.size; },
+    get(key) {
+      const s = this.entries.get(key);
+      if (s && s.used !== stamp) {
+        s.used = stamp;
+        this.entries.delete(key);
+        this.entries.set(key, s);
+      }
+      return s;
+    },
+    set(key, s) {
+      s.used = stamp;
+      s.bytes = pixels(s.c) + (s.mask ? pixels(s.mask) : 0);
+      this.bytes += s.bytes;
+      this.entries.set(key, s);
+    },
+    full() { return this.size >= MAX_SPRITES || this.bytes >= MAX_BYTES; },
+    trim() {
+      // Wait until the sorted draw list has been painted before closing images.
+      if (!this.full()) return;
+      queue.length = 0;
+      for (const [key, s] of this.entries) {
+        if (this.size <= MAX_SPRITES && this.bytes <= MAX_BYTES) break;
+        this.entries.delete(key);
+        this.bytes -= s.bytes;
+        s.c.close?.();
+        s.mask?.close?.();
+      }
+    },
+  };
   const big = d => d.cls === 'heavy' || d.cls === 'air' || d.cls === 'siege';
   const grow = d => ['worker', 'melee', 'ranged', 'caster', 'bomb', 'scout'].includes(d.cls) ? 1.26 : d.cls === 'cav' ? 1.06 : d.id === 'giant' ? 1.16 : d.cls === 'heavy' ? 1.1 : 1;
   const W6 = [0, .87, .87, 0, -.87, -.87];
@@ -95,11 +131,11 @@ const View = (() => {
       // Cache a low-resolution silhouette with each pose, so the wings and
       // streamers cast a moving shadow without tracing the model twice.
       const mask = document.createElement('canvas'); mask.width = Math.ceil(s.w); mask.height = Math.ceil(s.h);
-      const ctx = mask.getContext('2d'); ctx.drawImage(s.c, 0, 0, s.w, s.h);
+      const ctx = mask.getContext('2d', { willReadFrequently: true }); ctx.drawImage(s.c, 0, 0, s.w, s.h);
       ctx.globalCompositeOperation = 'source-in'; ctx.fillStyle = 'rgba(14,12,26,.32)'; ctx.fillRect(0, 0, mask.width, mask.height);
       const [dx, dy, z] = pose.world([3.4, 0, 3.6]);
       s.core = [dx * Math.cos(yaw) - dy * Math.sin(yaw), dy * Math.cos(yaw) + dx * Math.sin(yaw) - z * R3.K, pose.charge, pose.phase];
-      s.mask = mask; s.rise = pose.origin[2] * R3.K;
+      s.mask = R3.bitmap(ctx.getImageData(0, 0, mask.width, mask.height)); s.rise = pose.origin[2] * R3.K;
     }
     sprites.set(k, s); return s;
   }
@@ -169,6 +205,7 @@ const View = (() => {
     o.scale = 88 / (o.box[2] - o.box[0]); o.team = TEAM_COLORS[color] || TEAM_COLORS[0]; o.shadow = false; o.canvas = true; const url = R3.render(m, o).toDataURL(); icons.set(k, url); return url;
   }
   function prewarm(g) { // most needed sprites first; the rest trickle in while you play
+    theme = g.o?.theme || theme;
     const must = Fire.prep(), later = []; const seen = new Set();
     for (const p of g.players) { const key = p.f + p.color; if (seen.has(key)) continue; seen.add(key); const F = FACTIONS[p.f]; for (const b of Object.keys(BM[p.f])) must.push(() => bldSprite(b, p.f, p.color)); if (p.f === 'wick') later.push(() => bldSprite('farm', p.f, p.color, 2)); later.push(() => bldSprite('hall', p.f, p.color, 2), () => bldSprite('hall', p.f, p.color, 3));
       for (const t of [1, 2, 3]) for (const q of townFor(p.f, 'hall').parts(t)) {
@@ -193,11 +230,9 @@ const View = (() => {
       for (const s of [2, 3, 4]) must.push(() => bldSprite(F.grows ? 'sprout' : 'site', p.f, p.color, s));
       F.units.concat(p.f === 'gloam' ? ['thrall'] : []).forEach((id, i) => {
         const d = U[id], grub = id === 'grubber', Fw = d.moves || grub ? wfOf(id) : WF, walk = Array.from({ length: d.moves || grub ? Fw.w : d.tools ? strides : 6 }, (_, n) => 'w' + b36(n));
-        const strikes = d.tools ? HF.flatMap((n, t) => Array.from({ length: n }, (_, q) => 'h' + t + q.toString(36)))
-          : d.moves || grub ? [...Array.from({ length: (grub ? 4 : d.moves) * Fw.k }, (_, q) => 'k' + (q / Fw.k | 0) + b36(q % Fw.k)), ...Array.from({ length: 2 * Fw.d }, (_, q) => 'd' + (q / Fw.d | 0) + b36(q % Fw.d))] : ['a0', 'a1', 'a2', 'a3', 'a4', 'a5'];
-        const extra = d.tools ? ['i1', 'i2', 'i3', 'i4', ...[0, 1, 2].flatMap(c => walk.map(w => w + c))] : grub ? [...Array.from({ length: Fw.i - 1 }, (_, n) => 'i' + b36(n + 1)), ...[0, 1, 2].flatMap(c => Array.from({ length: Fw.w }, (_, n) => 'w' + c + b36(n)))] : d.moves ? Array.from({ length: Fw.i - 1 }, (_, n) => 'i' + b36(n + 1)) : [];
-        if (Fw.p) for (let q = 0; q < Fw.p; q++) extra.push('p' + b36(q)); if (Fw.c) for (let q = 0; q < Fw.c; q++) extra.push('c' + b36(q));
-        for (const fr of ['i0', ...walk, ...extra, ...strikes]) for (let dir = 0; dir < 8; dir++) {
+        // Generate combat and other uncommon poses only when they appear on screen.
+        const cargo = d.tools || grub ? [0, 1, 2].flatMap(c => walk.map(w => grub ? 'w' + c + w.slice(1) : w + c)) : [];
+        for (const fr of ['i0', ...walk, ...cargo]) for (let dir = 0; dir < 8; dir++) {
           const jobs = i === 0 && (fr === 'i0' || walk.includes(fr)) ? must : later;
           jobs.push(() => unitSprite(id, p.color, dir, fr));
           if (d.tools) jobs.push(() => unitSprite(id, p.color, dir, fr, true));
@@ -208,18 +243,33 @@ const View = (() => {
   }
   let busy = false; // skip background work on frames that already had to draw something new
   let rested = 0; // and leave a gap between sprites so the frame rate stays up
-  function trickle(ms) { if (busy) { busy = false; return; } const t = performance.now(); if (t < rested) return; while (queue.length && performance.now() - t < ms) queue.shift()(); rested = performance.now() + 26; }
+  function trickle(ms) {
+    if (busy) { busy = false; return; }
+    const t = performance.now(); if (t < rested) return;
+    while (queue.length && performance.now() - t < ms) {
+      // Speculative work should never evict frames needed by the current battle.
+      if (sprites.full()) { queue.length = 0; break; }
+      queue.shift()();
+    }
+    rested = performance.now() + 26;
+  }
 
   // ---------- terrain
   const NS = 256; let N1, N2;
   function makeNoise(seed) { const R = rng(seed), out = new Float32Array(NS * NS); let amp = .5; for (const c of [8, 16, 32, 64, 128]) { const l = Float32Array.from({ length: c * c }, R); for (let y = 0; y < NS; y++) for (let x = 0; x < NS; x++) { const X = x * c / NS, Y = y * c / NS, xi = X | 0, yi = Y | 0; let a = X - xi, b = Y - yi; a = a * a * (3 - 2 * a); b = b * b * (3 - 2 * b); const x1 = (xi + 1) % c, y1 = (yi + 1) % c; out[y * NS + x] += amp * ((l[yi * c + xi] * (1 - a) + l[yi * c + x1] * a) * (1 - b) + (l[y1 * c + xi] * (1 - a) + l[y1 * c + x1] * a) * b); } amp *= .5; } return out; }
-  const CT = 8, CPX = CT * TILE * SS; let chunks = new Map(), masks = null, G = null, fogC, fogX, fogI, fogA, vis, expl, mini, miniX, stamp = 0;
+  const CT = 8, CPX = CT * TILE * SS, chunks = new Map(); let masks = null, G = null, fogC, fogX, fogI, fogA, vis, expl, mini, miniX, stamp = 0;
   const hx = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
   function init(g, th) {
-    G = g; theme = th; N1 = N1 || makeNoise(5); N2 = N2 || makeNoise(91); chunks = new Map(); const n = g.n, N = n * n; masks = { w: new Float32Array(N), d: new Float32Array(N), f: new Float32Array(N), r: new Float32Array(N) };
+    for (const q of chunks.values()) q.c.close?.();
+    chunks.clear();
+    G = g; theme = th; N1 = N1 || makeNoise(5); N2 = N2 || makeNoise(91); const n = g.n, N = n * n; masks = { w: new Float32Array(N), d: new Float32Array(N), f: new Float32Array(N), r: new Float32Array(N) };
     for (let i = 0; i < N; i++) { const t = g.terr[i]; masks.w[i] = +(t === 2); masks.d[i] = +(t === 1); masks.r[i] = +(t === 3); masks.f[i] = +(t === 4); }
-    vis = new Uint8Array(N); expl = new Uint8Array(N); fogA = new Float32Array(N).fill(255); fogC = document.createElement('canvas'); fogC.width = fogC.height = n; fogX = fogC.getContext('2d'); fogI = fogX.createImageData(n, n); for (let i = 0; i < N; i++) { fogI.data[i * 4] = 17; fogI.data[i * 4 + 1] = 13; fogI.data[i * 4 + 2] = 22; }
-    mini = document.createElement('canvas'); mini.width = mini.height = n; miniX = mini.getContext('2d'); miniTerrain(); parts.length = 0; corpses.length = 0; stains.length = 0; fx.length = 0; ruins.length = 0; drops.length = gore.length = 0; Fire.reset(); blocks.clear(); chips.length = sparks.length = 0; stumps.clear();
+    vis = new Uint8Array(N); expl = new Uint8Array(N); fogA = new Float32Array(N).fill(255); fogC = document.createElement('canvas'); fogC.width = fogC.height = n; fogX = fogC.getContext('2d', { willReadFrequently: true }); fogI = fogX.createImageData(n, n); for (let i = 0; i < N; i++) { fogI.data[i * 4] = 17; fogI.data[i * 4 + 1] = 13; fogI.data[i * 4 + 2] = 22; }
+    mini = document.createElement('canvas'); mini.width = mini.height = n; miniX = mini.getContext('2d', { willReadFrequently: true });
+    // Unlike fog, the terrain layer isn't repainted each frame. Restored 2D
+    // canvases start empty, even when their backing store was in system memory.
+    mini.addEventListener('contextrestored', miniTerrain);
+    miniTerrain(); parts.length = 0; corpses.length = 0; stains.length = 0; fx.length = 0; ruins.length = 0; drops.length = gore.length = 0; Fire.reset(); blocks.clear(); chips.length = sparks.length = 0; stumps.clear();
   }
   function miniTerrain() { const T = THEMES[theme], c = [T.grass[0], T.dirt[0], T.water[0], T.rock[1], T.leaf[1]].map(hx), im = miniX.createImageData(G.n, G.n); for (let i = 0; i < G.n * G.n; i++) { const q = c[G.terr[i]], f = .86 + .2 * N2[(i * 7) % (NS * NS)]; im.data.set([q[0] * f, q[1] * f, q[2] * f, 255], i * 4); } miniX.putImageData(im, 0, 0); G.mapDirty = false; }
   function makeChunk(cx, cy) {
@@ -238,7 +288,21 @@ const View = (() => {
     }
     return R3.bitmap(im);
   }
-  function chunk(cx, cy, budget) { const k = cy * 100 + cx; let c = chunks.get(k); if (c) { c.u = stamp; return c.c; } if (budget.n <= 0) return null; budget.n--; if (chunks.size > 90) { let o = null, ok; for (const [kk, q] of chunks) if (!o || q.u < o.u) { o = q; ok = kk; } chunks.delete(ok); } c = { c: makeChunk(cx, cy), u: stamp }; chunks.set(k, c); return c.c; }
+  function chunk(cx, cy, budget) {
+    const k = cy * 100 + cx, cached = chunks.get(k);
+    if (cached) { cached.u = stamp; return cached.c; }
+    if (budget.n <= 0) return null;
+    budget.n--;
+    if (chunks.size >= 90) {
+      let oldest, key;
+      for (const [id, q] of chunks) if (!oldest || q.u < oldest.u) { oldest = q; key = id; }
+      chunks.delete(key);
+      oldest.c.close?.();
+    }
+    const c = makeChunk(cx, cy);
+    chunks.set(k, { c, u: stamp });
+    return c;
+  }
 
   // ---------- fog
   function sight(me, reveal) {
@@ -330,7 +394,7 @@ const View = (() => {
           fx.push({ k: 'ring', x, y: y - 50, t: 0, l: .32, r: 22, c: '204,255,155' }); break;
         }
         puff(x, y, 18, 5, ['#fff1c4', '#c99a3c'], 60, .3, 1.6); stains.push({ x: x + Math.cos(e.dir * Math.PI / 4) * (n ? -10 : 12), y: y + Math.sin(e.dir * Math.PI / 4) * (n ? -10 : 12), r: 15, c: '88,30,26', t: -fallT({ type: e.unit, n }) * .8 }); break; }
-        corpses.push({ s: unitSprite(e.unit, G.players[e.owner].color, e.dir, 'i0', e.female), x, y, t: 0, life: 2.6, air: e.air }); puff(x, y, 12, 8, G.players[e.owner].f === 'gloam' ? ['#6f8a3a', '#8b5a3a', '#d8c9a3'] : ['#c99a3c', '#7a2f28', '#e6d9b8'], 50, .6, 2.2); if (!e.air) stains.push({ x, y, r: 11, c: G.players[e.owner].f === 'gloam' ? '62,72,24' : '88,30,26', t: 0 }); break; }
+        corpses.push({ pose: [e.unit, G.players[e.owner].color, e.dir, 'i0', e.female], x, y, t: 0, life: 2.6, air: e.air }); puff(x, y, 12, 8, G.players[e.owner].f === 'gloam' ? ['#6f8a3a', '#8b5a3a', '#d8c9a3'] : ['#c99a3c', '#7a2f28', '#e6d9b8'], 50, .6, 2.2); if (!e.air) stains.push({ x, y, r: 11, c: G.players[e.owner].f === 'gloam' ? '62,72,24' : '88,30,26', t: 0 }); break; }
       case 'income': e.r === 1 ? puff(x - 6, y + 12, 18, 9, ['#d9a868', '#a8703c', '#c9e25a'], 34, .7, 1.8, 36, 55) : puff(x + 29, y + 21, 8, 7, ['#ffd27a', '#ffb14a', '#fff3cf'], 30, .6, 1.5, 34, 60); break;
       case 'collapse': puff(x, y, 14, 46, ['#8d8276', '#b0a392', '#5a5350'], e.size * 34, 1.1, 6, 46, 30); if (e.owner !== undefined) { ruins.push({ x, y, size: e.size, seed: (x * 7 + y) | 0, t: 0, l: 7 + e.size * 2 }); if (vis[(y / TILE | 0) * G.n + (x / TILE | 0)]) Fire.blast(x, y, e.size); puff(x, y, 20, 7 * e.size, ['#4a3a30', '#6f5a48', '#2b2220'], e.size * 46, 1.2, 3, 130, 220); fx.push({ k: 'ring', x, y, t: 0, l: .5, r: e.size * 26, c: '255,180,90' }); } stains.push({ x, y, r: e.size * 18, c: '34,26,22', t: 0 }); break;
       case 'place': puff(x, y, 2, 16, '#b49b74', 60, .6, 4, 16); break;
@@ -631,7 +695,7 @@ const View = (() => {
       const airborne = co.type === 'kite' && !co.thud;
       if (airborne) kiteShadow(c, s, co.x, co.y, 0);
       if (q < 1) (airborne ? flyers : L).push({ s, x: co.x, y: co.y, k: co.y, al }); else { c.globalAlpha = Math.max(0, al); c.drawImage(s.c, co.x + s.x, co.y + s.y, s.w, s.h); c.globalAlpha = 1; } continue; }
-      const a = Math.max(0, 1 - co.t / 2.6), f = Math.min(1, co.t * 4); c.save(); c.globalAlpha = a; c.translate(co.x, co.y - (co.air ? 33 * Math.max(0, 1 - co.t * 2) : 0)); c.rotate(f * 1.35); c.scale(1, 1 - f * .25); c.drawImage(co.s.c, co.s.x, co.s.y, co.s.w, co.s.h); c.restore(); }
+      const s = unitSprite(...co.pose), a = Math.max(0, 1 - co.t / 2.6), f = Math.min(1, co.t * 4); c.save(); c.globalAlpha = a; c.translate(co.x, co.y - (co.air ? 33 * Math.max(0, 1 - co.t * 2) : 0)); c.rotate(f * 1.35); c.scale(1, 1 - f * .25); c.drawImage(s.c, s.x, s.y, s.w, s.h); c.restore(); }
     drawChips(c, false); const bars = [];
     for (const b of G.blds) { if (b.covered || !seesB(b, me) || b.x + b.size * 16 + 40 < x0 || b.x - b.size * 16 - 20 > x1 || b.y + b.size * 16 < y0 - 10 || b.y - b.size * 16 - 70 > y1) continue; const sel = S.sel.has(b.id); if (sel || S.hover === b.id) { const h = b.size * 16 + 2; c.strokeStyle = b.owner === me ? '#d9ffb0' : b.owner < 0 ? '#fff0c0' : '#ffb3a0'; c.lineWidth = 1.8; const q = 9; c.beginPath(); for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { c.moveTo(b.x + sx * h, b.y + sy * (h - q)); c.lineTo(b.x + sx * h, b.y + sy * h); c.lineTo(b.x + sx * (h - q), b.y + sy * h); } c.stroke(); }
       const p = b.owner >= 0 ? G.players[b.owner] : null, key = b.y + b.size * 16 - 14;
@@ -706,6 +770,7 @@ const View = (() => {
       c.restore();
     }
     if (!S.demo) for (const [e, x, y, w] of bars) { if (e.owner !== me && !e.done && e.k === 'b' && !e.vis) continue; const f = Math.max(0, e.hp / e.mhp); c.fillStyle = 'rgba(20,14,20,.85)'; c.fillRect(x - w - 1, y - 1, w * 2 + 2, 5); c.fillStyle = f > .6 ? '#8fd14f' : f > .3 ? '#f0b83a' : '#e8533a'; c.fillRect(x - w, y, w * 2 * f, 3); if (e.d.mana && e.owner === me) { c.fillStyle = 'rgba(20,14,20,.85)'; c.fillRect(x - w - 1, y + 4, w * 2 + 2, 3); c.fillStyle = '#74c7ef'; c.fillRect(x - w, y + 4, w * 2 * e.mana / 100, 2); } if (e.k === 'b' && !e.done) { c.fillStyle = 'rgba(20,14,20,.85)'; c.fillRect(x - w - 1, y + 4, w * 2 + 2, 4); c.fillStyle = '#f2e3bb'; c.fillRect(x - w, y + 4, w * 2 * Math.min(1, e.prog), 3); } }
+    sprites.trim();
   }
   function drawMini(cv, cam, W, H, me, reveal, pings) {
     const c = cv.getContext('2d'), s = cv.width / G.n; if (G.mapDirty) miniTerrain(); c.imageSmoothingEnabled = false; c.drawImage(mini, 0, 0, cv.width, cv.height); for (const b of G.blds) { if (b.owner < 0) { if (!expl[(b.ty + 1) * G.n + b.tx + 1] && !reveal) continue; c.fillStyle = b.type === 'mine' ? '#ffa04a' : '#6ff0de'; c.fillRect(b.tx * s, b.ty * s, 3 * s, 3 * s); } }
