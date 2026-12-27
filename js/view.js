@@ -45,7 +45,7 @@ const View = (() => {
   // Combos flow from one move into the next; against walls they favour heavy chops and cleaves
   const WF = { i: 30, w: 12, k: 16, d: 16 }, FALL_T = [1.3, 1.1], LIE = 7, b36 = n => n.toString(36);
   const COMBO = [0, 1, 2, 3, 1, 2, 0, 3, 0, 2], COMBO_B = [0, 0, 1, 0, 2];
-  const rigOf = type => type === 'kite' ? StormKite : type === 'swordsman' ? Swordsman : type === 'crossbowman' ? Crossbowman : type === 'knight' ? Knight : type === 'thumper' ? Thumper : type === 'giant' ? WickerGiant : type === 'weaver' ? BasketMage : type === 'tinker' ? HarvesterFall : type === 'barkhide' ? Barkhide : type === 'grubber' ? Grubber : type === 'quillback' ? Quillback : Warrior, fallT = co => (rigOf(co.type).FALL_T || FALL_T)[co.n], wfOf = type => rigOf(type).FRAMES || WF;
+  const rigOf = type => type === 'kite' ? StormKite : type === 'swordsman' ? Swordsman : type === 'crossbowman' ? Crossbowman : type === 'knight' ? Knight : type === 'thumper' ? Thumper : type === 'giant' ? WickerGiant : type === 'weaver' ? BasketMage : type === 'tinker' ? HarvesterFall : type === 'barkhide' ? Barkhide : type === 'grubber' ? Grubber : type === 'quillback' ? Quillback : type === 'moth' ? Duskmoth : Warrior, fallT = co => (rigOf(co.type).FALL_T || FALL_T)[co.n], wfOf = type => rigOf(type).FRAMES || WF;
   const moveOf = u => { const R = rigOf(u.type), cb = R.COMBO_B || COMBO_B, c = R.COMBO || COMBO; if (u.spelled && R.CAST) return R.CAST; if (u.vsAir && R.COMBO_A) return R.COMBO_A[u.combo % R.COMBO_A.length]; return u.vsB ? cb[u.combo % cb.length] : c[u.combo % c.length]; };
   // The simulation frees a fighter soon after the blow lands. Spread the follow-through over the whole
   // cooldown instead, so the weapon is drawn back under its own weight rather than freezing between blows.
@@ -124,18 +124,18 @@ const View = (() => {
   function unitSprite(type, color, dir, frame, female = false) {
     const k = unitKey(type, color, dir, female) + frame; let s = sprites.get(k); if (s) return s; const d = U[type], g = grow(d), b = type === 'weaver' ? (frame[0] === 'd' ? [-56, -54, 62, 48] : [-38, -48, 52, 36]) : type === 'giant' ? (frame[0] === 'd' ? [-78, -90, 104, 88] : frame[0] === 'k' ? [-66, -98, 102, 72] : [-52, -72, 90, 56]) : big(d) ? [-50, -70, 78, 40] : type === 'knight' ? (frame[0] === 'd' ? [-72, -84, 92, 62] : [-52, -82, 84, 48]) : d.cls === 'cav' ? [-46, -64, 70, 40] : type === 'swordsman' ? [-56, -64, 74, 50] : type === 'crossbowman' ? [-56, -56, 66, 52] : type === 'barkhide' ? (frame[0] === 'd' ? [-62, -66, 76, 62] : [-48, -56, 66, 48]) : type === 'quillback' ? (frame[0] === 'd' ? [-60, -58, 68, 54] : [-46, -60, 60, 44]) : type === 'grubber' ? (frame[0] === 'd' ? [-58, -58, 68, 54] : [-44, -54, 62, 42]) : d.moves ? [-46, -56, 64, 46] : d.tools && frame[0] === 'd' ? [-54, -56, 64, 48] : [-40, -52, 60, 38];
     const m = new R3.Model(), pose = M[type](m, { ...poseOf(frame, d, dir), female });
-    const box = type === 'kite' ? (frame[0] === 'd' ? [-62, -105, 62, 57] : [-50, -68, 50, 43]) : b;
+    const box = type === 'kite' ? (frame[0] === 'd' ? [-62, -105, 62, 57] : [-50, -68, 50, 43]) : type === 'moth' ? (frame[0] === 'd' ? [-62, -112, 62, 56] : [-54, -74, 54, 50]) : b;
     const yaw = dir * Math.PI / 4, c = R3.render(m, { yaw, box, scale: SS * g, team: TEAM_COLORS[color], shadow: !d.air, crop: true });
     s = { c: c.c, x: box[0] * g + c.px / SS, y: box[1] * g + c.py / SS, w: c.w / SS, h: c.h / SS };
-    if (type === 'kite') {
+    if (d.air) {
       // Cache a low-resolution silhouette with each pose, so the wings and
       // streamers cast a moving shadow without tracing the model twice.
       const mask = document.createElement('canvas'); mask.width = Math.ceil(s.w); mask.height = Math.ceil(s.h);
       const ctx = mask.getContext('2d', { willReadFrequently: true }); ctx.drawImage(s.c, 0, 0, s.w, s.h);
       ctx.globalCompositeOperation = 'source-in'; ctx.fillStyle = 'rgba(14,12,26,.32)'; ctx.fillRect(0, 0, mask.width, mask.height);
-      const [dx, dy, z] = pose.world([3.4, 0, 3.6]);
-      s.core = [dx * Math.cos(yaw) - dy * Math.sin(yaw), dy * Math.cos(yaw) + dx * Math.sin(yaw) - z * R3.K, pose.charge, pose.phase];
-      s.mask = R3.bitmap(ctx.getImageData(0, 0, mask.width, mask.height)); s.rise = pose.origin[2] * R3.K;
+      const [dx, dy, z] = pose.lamp || pose.world([3.4, 0, 3.6]), at = [dx * Math.cos(yaw) - dy * Math.sin(yaw), dy * Math.cos(yaw) + dx * Math.sin(yaw) - z * R3.K];
+      if (pose.lamp) s.lamp = [...at, pose.glow, pose.phase, color]; else s.core = [...at, pose.charge, pose.phase];
+      s.mask = R3.bitmap(ctx.getImageData(0, 0, mask.width, mask.height)); s.rise = (pose.height ?? pose.origin[2]) * R3.K;
     }
     sprites.set(k, s); return s;
   }
@@ -201,6 +201,7 @@ const View = (() => {
       const y = big(U[id]) ? -14 : c === 'cav' ? -20 : c === 'scout' || c === 'bomb' ? -10 : -14;
       o = id === 'weaver' ? { portrait: true, yaw: 1.2, box: [-14, -38, 14, -10] } : id === 'giant' ? { portrait: true, yaw: 1.2, box: [-24, -74, 24, -26] } : id === 'thumper' ? { portrait: true, yaw: 1.16, box: [-28, -43, 26, 11] } : U[id].tools ? { portrait: true, yaw: 1.19, box: [-9, -29, 11, -9] } : id === 'swordsman' ? { portrait: true, yaw: 1.02, box: [-15.5, -39, 13.5, -11.5] } : id === 'knight' ? { portrait: true, yaw: .72, box: [-21, -58, 27, -10] } : id === 'crossbowman' ? { portrait: true, yaw: 1.05, box: [-9.5, -34, 9.5, -15] } : id === 'barkhide' ? { portrait: true, yaw: 1.32, box: [-13, -37, 15, -9] } : id === 'quillback' ? { portrait: true, yaw: 1.02, box: [-13.5, -33.5, 11.5, -8.5] } : id === 'grubber' ? { portrait: true, yaw: 1.08, box: [-13.8, -33.8, 13.8, -6.2] } : U[id].moves ? { portrait: true, yaw: 1.12, box: [-12, -35, 14, -9] } : { yaw: .75, box: [-r + 1, y - r, r + 1, y + r] };
     } else { (BM.any[id] || BM[f][id])(m, tier); const h = B[id].size * 16 + 8, up = id === 'tower' ? 18 : id === 'hall' ? 30 : 14; o = { box: townFor(f, id)?.iconBox || [-h, -h - up, h + 2, h - up + 2] }; }
+    if (id === 'moth') o = { portrait: true, yaw: 1.22, box: [-25, -57, 23, -9] };
     if (id === 'kite') o = { yaw: .99, box: [-39, -56, 37, 20] };
     o.scale = 88 / (o.box[2] - o.box[0]); o.team = TEAM_COLORS[color] || TEAM_COLORS[0]; o.shadow = false; o.canvas = true; const url = R3.render(m, o).toDataURL(); icons.set(k, url); return url;
   }
@@ -376,9 +377,16 @@ const View = (() => {
     co.gore = wound(x, y, 16, way, [x + (f * ca - s * sa) * gr, y + (f * sa + s * ca) * gr], fallT(co) * F.thud); corpses.push(co);
     puff(x, y, 22, 12, ['#8d6c47', '#dfcda4', '#6f5236'], 72, .65, 1.5, 50, 140); puff(x, y, 28, 7, [TEAM_COLORS[color][0], '#7c9034', '#eadfc2'], 34, 1.2, 1.3, 24, 10);
   }
+  // A Duskmoth leaves the scales of its wings hanging in the air. Struck from behind it spirals down, else it swoons backward
+  const DUST = ['#d8c284', '#f2e2ae', '#b98f45'];
+  function mothDies(e) {
+    const { x, y } = e, a = e.dir * Math.PI / 4, way = e.from ?? a + (Math.random() < .5 ? 0 : Math.PI), n = Math.cos(way - a) > 0 ? 0 : 1, color = G.players[e.owner].color;
+    corpses.push({ n, key: unitKey(e.unit, color, e.dir), type: e.unit, color, dir: e.dir, x, y, t: 0, life: LIE });
+    puff(x, y, 66, 26, [...DUST, TEAM_COLORS[color][0]], 58, 1.5, 1.4, 14, 16); fx.push({ k: 'ring', x, y: y - 48, t: 0, l: .4, r: 26, c: '242,226,174' });
+  }
   function event(e) {
     const x = e.x, y = e.y; switch (e.type) {
-      case 'hit': puff(x, y, 14, e.heavy ? 8 : 4, ['#fff1c4', '#e8c27a'], 60, .25, 1.8); break; case 'tick': if (e.kind === 'thorn') { puff(x, y, 14, 7, ['#ffb14a', '#ffe39a', '#8a5e3a', '#6f9440'], 62, .36, 1.7, 34, 90); fx.push({ k: 'ring', x, y: y - 10, t: 0, l: .22, r: 14, c: '255,190,90' }); break; } if (e.kind === 'quill') { puff(x, y, 13, 6, ['#dfcda4', '#8d6c47', '#fff6dc'], 58, .3, 1.4, 30, 110); break; } puff(x, y, 12, 3, '#efe2c0', 40, .22, 1.5); break;
+      case 'hit': puff(x, y, 14, e.heavy ? 8 : 4, ['#fff1c4', '#e8c27a'], 60, .25, 1.8); break; case 'tick': if (e.kind === 'thorn') { puff(x, y, 14, 7, ['#ffb14a', '#ffe39a', '#8a5e3a', '#6f9440'], 62, .36, 1.7, 34, 90); fx.push({ k: 'ring', x, y: y - 10, t: 0, l: .22, r: 14, c: '255,190,90' }); break; } if (e.kind === 'dust') { const u = G.units.find(o => o.d.air && Math.hypot(o.x - x, o.y - y) < 3), h = u ? 50 : 14; puff(x, y, h, 13, DUST, 46, .8, 1.6, 22, 10); fx.push({ k: 'ring', x, y: y - h * .75, t: 0, l: .3, r: 17, c: '236,214,150' }); break; } if (e.kind === 'quill') { puff(x, y, 13, 6, ['#dfcda4', '#8d6c47', '#fff6dc'], 58, .3, 1.4, 30, 110); break; } puff(x, y, 12, 3, '#efe2c0', 40, .22, 1.5); break;
       case 'chop': {
         const w = e.u && G.get(e.u);
         if (w && splitsLogs(w)) splinter(...blockAt(w));
@@ -388,7 +396,7 @@ const View = (() => {
       case 'fell': stumps.add(e.i); puff(x, y, 20, 16, THEMES[theme].leaf, 50, .8, 3); break;
       case 'boom': fx.push({ k: 'ring', x, y, t: 0, l: .35, r: 44, c: '255,214,140' }); puff(x, y, 8, 18, ['#ffb14a', '#ff7a2e', '#fff0b8'], 110, .4, 3.4, 60, 90); puff(x, y, 10, 10, ['#5a5452', '#3c3738'], 40, 1, 5, 34, -6); stains.push({ x, y, r: 22, c: '30,22,20', t: 0 }); break;
       case 'splat': case 'burst': fx.push({ k: 'ring', x, y, t: 0, l: .4, r: 56, c: '200,226,90' }); puff(x, y, 10, 24, ['#b4d43c', '#dcec7a', '#7d9a2c'], 110, .6, 3.4, 60, 100); stains.push({ x, y, r: 26, c: '92,112,30', t: 0 }); break;
-      case 'die': { if (!vis[(y / TILE | 0) * G.n + (x / TILE | 0)]) break; if (U[e.unit].tools) { harvesterDies(e); break; } if (e.unit === 'grubber') { grubberDies(e); break; } if (e.unit === 'barkhide') { barkhideDies(e); break; } if (e.unit === 'quillback') { quillbackDies(e); break; } if (U[e.unit].moves) { const n = Math.random() < .5 ? 1 : 0; corpses.push({ n, key: unitKey(e.unit, G.players[e.owner].color, e.dir), type: e.unit, color: G.players[e.owner].color, dir: e.dir, x, y, t: 0, life: LIE }); if (e.unit === 'giant') { puff(x, y, 36, 16, ['#ffb14a', '#ff7a2e', '#fff0b8'], 80, .7, 2.2, 70, 110); for (let i = 0; i < 9; i++) Fire.smoke(x, y, 34 + i * 2, 6, 2, i < 3 ? 1 : 0, 26, 16); break; }
+      case 'die': { if (!vis[(y / TILE | 0) * G.n + (x / TILE | 0)]) break; if (U[e.unit].tools) { harvesterDies(e); break; } if (e.unit === 'grubber') { grubberDies(e); break; } if (e.unit === 'barkhide') { barkhideDies(e); break; } if (e.unit === 'quillback') { quillbackDies(e); break; } if (e.unit === 'moth') { mothDies(e); break; } if (U[e.unit].moves) { const n = Math.random() < .5 ? 1 : 0; corpses.push({ n, key: unitKey(e.unit, G.players[e.owner].color, e.dir), type: e.unit, color: G.players[e.owner].color, dir: e.dir, x, y, t: 0, life: LIE }); if (e.unit === 'giant') { puff(x, y, 36, 16, ['#ffb14a', '#ff7a2e', '#fff0b8'], 80, .7, 2.2, 70, 110); for (let i = 0; i < 9; i++) Fire.smoke(x, y, 34 + i * 2, 6, 2, i < 3 ? 1 : 0, 26, 16); break; }
         if (e.unit === 'kite') {
           puff(x, y, 68, 16, ['#edffaf', '#a6f694', '#fff8ce'], 52, .64, 1.9, 24, 88);
           fx.push({ k: 'ring', x, y: y - 50, t: 0, l: .32, r: 22, c: '204,255,155' }); break;
@@ -418,6 +426,10 @@ const View = (() => {
       co.thud = 1;
       const hit = at(11, co.n ? -5 : 5);
       splinter(...hit); puff(...hit, 2, 18, dust, 54, .73, 3.4, 21, 38);
+    }
+    if (co.type === 'moth') { // scales stream off the wings all the way down, and burst out where it lands
+      if (!co.thud && Math.random() < .45) puff(co.x, co.y, 60 * Math.max(0, 1 - q / F.thud) + 6, 1, DUST, 16, 1.2, 1.3, 6, 8);
+      if (!co.thud && q >= F.thud) puff(co.x, co.y, 3, 22, [...DUST, TEAM_COLORS[co.color][0]], 62, 1.3, 1.5, 30, 24);
     }
     if (co.gore && !co.thud && q >= F.thud) bleed(co.gore.x, co.gore.y, 3, a + (co.n ? Math.PI : 0), 9, 46, co.gore);
     if (!co.thud && q >= F.thud) { co.thud = 1; if (F.wreck) { splinter(...at(F.wreck[2], 0)); splinter(...at(F.wreck[3], 0)); puff(...at(F.wreck[2], 0), 6, 14, ['#ffb14a', '#ff7a2e', '#ffe39a'], 70, .8, 2, 60, 90); stains.push({ x: at(F.wreck[2], 0)[0], y: at(F.wreck[2], 0)[1], r: 34, c: '40,30,24', t: 0 }); }
@@ -592,9 +604,9 @@ const View = (() => {
     if (s.bow !== undefined) return WickTown.tower.bows[s.bow];
     const u = G.get(s.src);
     if (u?.type === 'tower' && u.owner >= 0 && G.players[u.owner].f === 'wick') return WickTown.tower.muzzle;
-    const R = u && rigOf(u.type); if (!u || (R !== Crossbowman && R !== BasketMage && R !== Quillback)) return null;
+    const R = u && rigOf(u.type); if (!u || (R !== Crossbowman && R !== BasketMage && R !== Quillback && R !== Duskmoth)) return null;
     const p = R.muzzle(u.spelled ? 0 : moveOf(u)), g = grow(u.d), a = u.dir * Math.PI / 4, ca = Math.cos(a), sa = Math.sin(a);
-    return [(p[0] * ca - p[1] * sa) * g, (p[0] * sa + p[1] * ca) * g, p[2] * g];
+    return [(p[0] * ca - p[1] * sa) * g, (p[0] * sa + p[1] * ca) * g, p[2] * g + (u.d.air ? 44 : 0)];
   }
   function drawBolt(c, x, y, ang) {
     c.save(); c.translate(x, y); c.rotate(ang); c.lineWidth = 2.6; c.strokeStyle = 'rgba(30,20,16,.75)'; c.beginPath(); c.moveTo(-13, 0); c.lineTo(0, 0); c.stroke();
@@ -613,6 +625,22 @@ const View = (() => {
       if (!s.fan) { const v = 1.2 + 1.2 * Math.abs(Math.sin(s.t * 40)); c.fillStyle = '#e6d8b6'; c.fillRect(-14.5, -v, 4.5, v * 2); }
       c.fillStyle = dark; c.beginPath(); c.moveTo(4, 0); c.lineTo(-2, -2.6); c.lineTo(-4.4, 0); c.lineTo(-2, 2.6); c.fill(); c.fillStyle = tip; c.beginPath(); c.moveTo(3.2, 0); c.lineTo(-1.8, -1.8); c.lineTo(-3.4, 0); c.lineTo(-1.8, .9); c.fill(); c.restore();
     }
+  }
+
+  // The lantern throws the owner's light, warm at its heart, and flares as the dust is loosed
+  function mothLight(c, x, y, dx, dy, glow, phase, color) {
+    if (glow < .04) return; const r = 8 + 9 * glow + .8 * Math.sin(phase * 3), X = x + dx, Y = y + dy, g = c.createRadialGradient(X, Y, 0, X, Y, r);
+    c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha *= Math.min(.8, .2 + glow * .32); g.addColorStop(0, '#ffd88a70'); g.addColorStop(.35, TEAM_COLORS[color][0] + '70'); g.addColorStop(1, TEAM_COLORS[color][0] + '00'); c.fillStyle = g; c.fillRect(X - r, Y - r, r * 2, r * 2); c.restore();
+  }
+  // Caustic dust: ribbons of gold scales winding round one another from the lantern to the victim
+  function drawDust(c, s, f, mz) {
+    const [ox, oy, oz] = mz || [0, 0, 44], px = s.sx + ox, py = s.sy + oy - oz * .75, dx = s.tx - px, dy = s.ty - s.tz * .75 - py, L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L, tint = TEAM_COLORS[G.players[s.owner].color][0];
+    const at = (q, k) => { const w = Math.sin(q * 11 - s.t * 9 + k * 2.1) * Math.min(7, L * .08) * Math.sin(Math.PI * Math.min(1, .15 + .85 * q)); return [px + dx * q + nx * w, py + dy * q + ny * w]; };
+    c.save(); c.globalCompositeOperation = 'lighter'; c.lineCap = 'round';
+    for (let k = 0; k < 3; k++) for (let i = 0; i < 9; i++) { const q0 = f - (9 - i) * .05, q1 = q0 + .055; if (q1 <= 0) continue; const e = (i + 1) / 9; c.globalAlpha = .55 * e; c.strokeStyle = k === 1 ? tint : k ? '#f6e3a4' : '#c99a48'; c.lineWidth = (k ? 1.4 : 3.2) * e + .4; c.beginPath(); c.moveTo(...at(Math.max(0, q0), k)); c.lineTo(...at(Math.min(1, q1), k)); c.stroke(); }
+    const [x, y] = at(f, 0), g = c.createRadialGradient(x, y, 0, x, y, 9); c.globalAlpha = 1; g.addColorStop(0, '#fff0bccc'); g.addColorStop(.4, '#d9a85080'); g.addColorStop(1, '#d9a85000'); c.fillStyle = g; c.fillRect(x - 9, y - 9, 18, 18);
+    c.fillStyle = '#fff3c8'; for (let i = 0; i < 9; i++) { const a = i * 2.4 + s.t * 7, r = 2 + i * .6; c.beginPath(); c.arc(x + Math.cos(a) * r, y + Math.sin(a) * r * .8, .5 + .12 * (i % 4), 0, 7); c.fill(); }
+    c.restore();
   }
 
   // Both darts conduct a single strike. Trails converge on the same target,
@@ -692,7 +720,7 @@ const View = (() => {
     for (const co of corpses) { if (co.type) {
       if (co.x < x0 - 60 || co.x > x1 + 60 || co.y < y0 - 60 || co.y > y1 + 105) continue;
       const Fw = wfOf(co.type), q = co.t / fallT(co), f = 'd' + co.n + b36(Math.min(Fw.d - 1, q * (Fw.d - 1) + .5 | 0)), s = sprites.get(co.key + f) || warriorSprite(co.type, co.color, co.dir, f, mayDraw(), co.female), al = Math.min(1, (co.life - co.t) / 1.6);
-      const airborne = co.type === 'kite' && !co.thud;
+      const airborne = U[co.type].air && !co.thud;
       if (airborne) kiteShadow(c, s, co.x, co.y, 0);
       if (q < 1) (airborne ? flyers : L).push({ s, x: co.x, y: co.y, k: co.y, al }); else { c.globalAlpha = Math.max(0, al); c.drawImage(s.c, co.x + s.x, co.y + s.y, s.w, s.h); c.globalAlpha = 1; } continue; }
       const s = unitSprite(...co.pose), a = Math.max(0, 1 - co.t / 2.6), f = Math.min(1, co.t * 4); c.save(); c.globalAlpha = a; c.translate(co.x, co.y - (co.air ? 33 * Math.max(0, 1 - co.t * 2) : 0)); c.rotate(f * 1.35); c.scale(1, 1 - f * .25); c.drawImage(s.c, s.x, s.y, s.w, s.h); c.restore(); }
@@ -739,18 +767,20 @@ const View = (() => {
         }
       }
       const rr = d.cls === 'heavy' || d.cls === 'siege' ? 17 : d.cls === 'cav' ? 15 : d.air ? 18 : 10, sel = S.sel.has(u.id), Z = d.air ? 33 + Math.sin(time * 2 + u.id) * 2 : 0;
+      if (u.type === 'moth' && G.time !== u.dusted) { u.dusted = G.time; if (Math.random() < (u.moving ? .16 : .06)) puff(x - Math.cos(u.dir * Math.PI / 4) * 10 + (Math.random() - .5) * 26, y, Z / .75 + 22, 1, DUST, 8, 1.1, 1, 2, 9); }
       if (s.mask) kiteShadow(c, s, x, y, Z);
       else if (d.air) { c.fillStyle = 'rgba(14,12,26,.32)'; c.beginPath(); c.ellipse(x + 14, y + 4, 19, 12, 0, 0, 7); c.fill(); }
       if (sel || S.hover === u.id) ring(x, y + 1, rr, rr * .72, u.owner === me);
       if (u.buffs.frenzy) { c.strokeStyle = 'rgba(255,96,70,.75)'; c.lineWidth = 2; c.beginPath(); c.ellipse(x, y + 1, rr + 2, rr * .72 + 2, 0, time * 6, time * 6 + 4); c.stroke(); }
-      (d.air ? flyers : L).push({ s, x, y: y - Z, k: y, sh: u.shield > 0 ? rr : 0, arc: d.moves && !d.air && f[0] === 'k' && d.proj !== 'shell' ? u : null, giant: u.type === 'giant' ? [u, f] : null, kite: s.core });
+      (d.air ? flyers : L).push({ s, x, y: y - Z, k: y, sh: u.shield > 0 ? rr : 0, arc: d.moves && !d.air && f[0] === 'k' && d.proj !== 'shell' ? u : null, giant: u.type === 'giant' ? [u, f] : null, kite: s.core, lamp: s.lamp });
       if (u.type === 'weaver') { weavers.push([u, x, y, f]); if (sel) { c.strokeStyle = 'rgba(205,240,120,.35)'; c.lineWidth = 1.2; c.setLineDash([5, 6]); c.beginPath(); c.arc(x, y, d.aura.r * TILE, 0, 7); c.stroke(); c.setLineDash([]); } }
       if (u.mendT > G.time && u.hp < u.mhp && Math.random() < .035) puff(x, y, 6, 1, ['#d6f07a', '#a9d24e', '#f3ffc8'], 12, 1, 1.3, 20, -4);
-      if (sel || S.hover === u.id || u.hp < u.mhp * .98) bars.push([u, x, y - Z - (u.type === 'kite' ? 63 : u.type === 'thumper' ? 57 : u.type === 'giant' ? 68 : u.type === 'weaver' ? 38 : d.cls === 'heavy' || d.cls === 'cav' ? 46 : d.air ? 26 : d.cls === 'siege' ? 36 : 32), rr]); }
+      if (sel || S.hover === u.id || u.hp < u.mhp * .98) bars.push([u, x, y - Z - (u.type === 'kite' ? 63 : u.type === 'moth' ? 50 : u.type === 'thumper' ? 57 : u.type === 'giant' ? 68 : u.type === 'weaver' ? 38 : d.cls === 'heavy' || d.cls === 'cav' ? 46 : d.air ? 26 : d.cls === 'siege' ? 36 : 32), rr]); }
     putBlocks(L, (x, y) => x > x0 - 50 && x < x1 + 50 && y > y0 - 50 && y < y1 + 60 && (S.reveal || vis[Math.min(n * n - 1, (y / TILE | 0) * n + (x / TILE | 0))])); busy = made > 0; L.sort((a, b) => a.k - b.k);
-    const blit = o => { if (o.arc && o.arc.dir > 4) trail(c, o.arc, o.x, o.y); if (o.ruin) return Fire.ruin(c, o.ruin); const s = o.s; if (o.al !== undefined) { c.globalAlpha = Math.max(0, o.al); c.drawImage(s.c, o.x + s.x, o.y + s.y, s.w, s.h); c.globalAlpha = 1; return; } if (o.clip !== undefined && o.clip < 1) { if (o.grow) { const q = .3 + .7 * o.clip; c.drawImage(s.c, o.x + s.x * q, o.y + s.y * q + 10 * (1 - q), s.w * q, s.h * q); } else { const q = Math.max(.02, o.clip), h = s.c.height, top = Math.round(h * (1 - q)); c.drawImage(s.c, 0, top, s.c.width, h - top, o.x + s.x, o.y + s.y + top / SS, s.w, (h - top) / SS); } } else c.drawImage(s.c, o.x + s.x, o.y + s.y, s.w, s.h); if (o.arc && o.arc.dir <= 4) trail(c, o.arc, o.x, o.y); if (o.giant) giantLife(c, o.giant[0], o.x, o.y, o.giant[1]); if (o.kite) kiteLight(c, o.x, o.y, ...o.kite); if (o.life) townLife(c, ...o.life); if (o.fire) Fire.building(c, s, o.x, o.y, o.fire.size, o.fire.id, 1 - o.fire.hp / (o.fire.mhp * BURN)); if (o.sh) { c.strokeStyle = 'rgba(160,232,255,.8)'; c.fillStyle = 'rgba(150,225,255,.16)'; c.lineWidth = 1.4; c.beginPath(); c.ellipse(o.x, o.y - 11, o.sh + 5, o.sh + 9, 0, 0, 7); c.fill(); c.stroke(); } }; for (const o of L) blit(o); for (const o of flyers.sort((a, b) => a.k - b.k)) blit(o); for (const w of weavers) drawWeave(c, ...w, time);
+    const blit = o => { if (o.arc && o.arc.dir > 4) trail(c, o.arc, o.x, o.y); if (o.ruin) return Fire.ruin(c, o.ruin); const s = o.s; if (o.al !== undefined) { c.globalAlpha = Math.max(0, o.al); c.drawImage(s.c, o.x + s.x, o.y + s.y, s.w, s.h); c.globalAlpha = 1; return; } if (o.clip !== undefined && o.clip < 1) { if (o.grow) { const q = .3 + .7 * o.clip; c.drawImage(s.c, o.x + s.x * q, o.y + s.y * q + 10 * (1 - q), s.w * q, s.h * q); } else { const q = Math.max(.02, o.clip), h = s.c.height, top = Math.round(h * (1 - q)); c.drawImage(s.c, 0, top, s.c.width, h - top, o.x + s.x, o.y + s.y + top / SS, s.w, (h - top) / SS); } } else c.drawImage(s.c, o.x + s.x, o.y + s.y, s.w, s.h); if (o.arc && o.arc.dir <= 4) trail(c, o.arc, o.x, o.y); if (o.giant) giantLife(c, o.giant[0], o.x, o.y, o.giant[1]); if (o.kite) kiteLight(c, o.x, o.y, ...o.kite); if (o.lamp) mothLight(c, o.x, o.y, ...o.lamp); if (o.life) townLife(c, ...o.life); if (o.fire) Fire.building(c, s, o.x, o.y, o.fire.size, o.fire.id, 1 - o.fire.hp / (o.fire.mhp * BURN)); if (o.sh) { c.strokeStyle = 'rgba(160,232,255,.8)'; c.fillStyle = 'rgba(150,225,255,.16)'; c.lineWidth = 1.4; c.beginPath(); c.ellipse(o.x, o.y - 11, o.sh + 5, o.sh + 9, 0, 0, 7); c.fill(); c.stroke(); } }; for (const o of L) blit(o); for (const o of flyers.sort((a, b) => a.k - b.k)) blit(o); for (const w of weavers) drawWeave(c, ...w, time);
     for (const s of G.shots) { const f = Math.min(1, s.t / s.T), arc = s.splash ? Math.sin(f * 3.14) * Math.min(90, s.T * 60) : 0, mz = s.muz === undefined ? s.muz = muzzleOf(s) : s.muz, sy = s.y - (s.z0 + (s.tz - s.z0) * f) * .75 - arc, ang = Math.atan2(s.ty - s.sy - (s.tz - s.z0) * .75, s.tx - s.sx); if (!vis[Math.min(n * n - 1, (s.y / TILE | 0) * n + (s.x / TILE | 0))]) continue;
       if (s.kind === 'arc') { kiteStrike(c, s, mz, f); continue; }
+      if (s.kind === 'dust') { drawDust(c, s, f, mz); continue; }
       if (s.kind === 'shell') { drawShell(c, s, f, arc, mz); continue; }
       if (s.kind === 'thorn') { const [ox, oy, oz] = mz || [0, 0, 14], up = oz + (s.tz - oz) * f; drawThorns(c, s.x + ox * (1 - f), s.y + oy * (1 - f) - up * .75, Math.atan2(s.ty - s.sy - oy - (s.tz - oz) * .75, s.tx - s.sx - ox), s.t); continue; }
       if (s.kind === 'quill') { if (s.fan === undefined) { const u = G.get(s.src); s.fan = !!(u && u.type === 'quillback' && Quillback.MOVES[moveOf(u)].spray); } drawQuill(c, s, f, mz); continue; }

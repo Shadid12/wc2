@@ -96,8 +96,10 @@ function buildCmds() {
 }
 // Workers answer for their own jobs (crew); otherwise the lead unit answers 'move', 'attack' or 'hold'.
 function ack(crew, task) {
-  if (crew?.length && crew[0].type === 'tinker') Snd.harvester(task, crew);
-  else if (!crew && task && Snd.hasVoice(units()[0]?.type)) Snd.troop(units()[0].type, task);
+  const lead = crew?.length ? crew[0].type : !crew && units()[0]?.type;
+  const moment = crew?.length ? task || 'move' : task;
+  if (lead === 'tinker' && crew?.length) Snd.harvester(task, crew);
+  else if (lead && moment && Snd.hasVoice(lead, moment)) Snd.troop(lead, moment);
   else Snd.play('ack_' + P().f);
 }
 
@@ -136,9 +138,9 @@ $('info').addEventListener('click', e => { const q = e.target.closest('[data-q]'
 function hud() { const p = P(); for (let i = 0; i < 3; i++) $('r' + i).lastElementChild.textContent = p.res[i]; $('rs').lastElementChild.textContent = p.sup + '/' + p.cap; $('rs').classList.toggle('bad', p.sup >= p.cap); const idle = G.units.filter(u => u.owner === me && u.d.cls === 'worker' && !u.order).length; $('idle').lastElementChild.textContent = idle; $('idle').classList.toggle('none', !idle); const t = G.time | 0; $('clock').textContent = `${t / 60 | 0}:${String(t % 60).padStart(2, '0')}`; renderCard(); renderInfo(); for (const d of [...$('log').children]) if (clock - d.born > 6) d.remove(); else if (clock - d.born > 5) d.style.opacity = 0; View.drawMini($('mini'), cam, W, H, me, ended, pings); }
 
 // ---------- selection
-function setSel(a, quiet) { sel = a; sub = null; if (mode) setMode(null); isig = sig = ''; if (a.length && !quiet && a[0].owner === me) Snd.hasVoice(a[0].type) ? Snd.troop(a[0].type, 'select') : Snd.play('sel_' + P().f); hudT = 0; }
+function setSel(a, quiet) { sel = a; sub = null; if (mode) setMode(null); isig = sig = ''; if (a.length && !quiet && a[0].owner === me) Snd.hasVoice(a[0].type, 'select') ? Snd.troop(a[0].type, 'select') : Snd.play('sel_' + P().f); hudT = 0; }
 function pick(x, y) {
-  let b = null, bd = 1e9; for (const u of G.units) { if (u.hidden || !View.seesU(u, me) || u.vx === undefined) continue; const big = ['heavy', 'siege', 'cav', 'air'].includes(u.d.cls), cy = u.vy - (u.type === 'kite' ? 48 : u.d.air ? 36 : big ? 18 : 11), d = Math.hypot(x - u.vx, (y - cy) * .85); if (d < (u.type === 'kite' ? 30 : big ? 25 : 17) && d < bd) { bd = d; b = u; } } if (b) return b;
+  let b = null, bd = 1e9; for (const u of G.units) { if (u.hidden || !View.seesU(u, me) || u.vx === undefined) continue; const big = ['heavy', 'siege', 'cav', 'air'].includes(u.d.cls), cy = u.vy - (u.d.air ? 48 : big ? 18 : 11), d = Math.hypot(x - u.vx, (y - cy) * .85); if (d < (u.d.air ? 30 : big ? 25 : 17) && d < bd) { bd = d; b = u; } } if (b) return b;
   for (const b of G.blds) {
     if (b.covered || !View.seesB(b, me) || !(b.vis || b.owner === me || b.seen)) continue;
     if (x >= b.tx * TILE && x < (b.tx + b.size) * TILE && y >= b.ty * TILE - 12 && y < (b.ty + b.size) * TILE) return b;
@@ -147,7 +149,7 @@ function pick(x, y) {
   return null;
 }
 function box(a, b, c, d, add) { const x0 = Math.min(a, c), x1 = Math.max(a, c), y0 = Math.min(b, d), y1 = Math.max(b, d); let us = G.units.filter(u => {
-  const y = u.vy - (u.type === 'kite' ? 48 : u.d.air ? 34 : 9);
+  const y = u.vy - (u.d.air ? 48 : 9);
   return u.owner === me && !u.hidden && u.vx >= x0 - 8 && u.vx <= x1 + 8 && y >= y0 - 9 && y <= y1 + 9;
 }); const army = us.filter(u => u.d.cls !== 'worker'); if (army.length && us.length > army.length) us = army; if (!us.length) { const bs = G.blds.filter(q => q.owner === me && q.x >= x0 && q.x <= x1 && q.y >= y0 && q.y <= y1); us = bs.length ? bs.filter(q => q.type === bs[0].type) : []; } setSel(add ? [...new Set([...units(), ...us.filter(u => u.k === 'u')])] : us); }
 const sameType = u => { const [x1, y1] = toW(W, H); return (u.k === 'u' ? G.units : G.blds).filter(o => o.owner === me && o.type === u.type && !o.hidden && o.x > cam.x && o.x < x1 && o.y > cam.y && o.y < y1); };
@@ -159,7 +161,7 @@ function smart(wx, wy, add) { // right click
   if (!us.length) { const bs = mine().filter(b => b.done && FACTIONS[P().f].units.some(q => U[q].from === b.type)); for (const b of bs) b.rally = t && t.k === 'b' && t.owner < 0 ? { x: t.tx + 1, y: t.ty + 3, id: t.id } : t && t.type === 'siphon' && t.owner === me ? { x: t.tx + 1, y: t.ty + 3, id: t.id } : tree ? { x, y, tree: i } : { x, y }; if (bs.length) { mark(wx, wy, '255,240,180'); Snd.play('click'); } return; }
   const w = us.filter(u => u.d.cls === 'worker'), rest = us.filter(u => u.d.cls !== 'worker'); const move = a => a.length && G.order(a, { t: 'move', x, y }, add);
   if (t && t.owner >= 0 && t.owner !== me) { const can = us.filter(u => G.canHit(u, t)), not = us.filter(u => !G.canHit(u, t)); if (can.length) G.order(can, { t: 'attack', id: t.id }, add); if (not.length) G.order(not, { t: 'amove', x, y }, add); mark(t.x, t.y, '255,90,60'); return ack(null, 'attack'); }
-  if (t && t.k === 'b' && (t.type === 'mine' || (t.type === 'siphon' && t.owner === me && t.done))) { if (w.length) G.order(w, { t: 'harvest', id: t.id, ret: false }, add); move(rest); mark(t.x, t.y, '255,220,120'); return w.length ? ack(w, t.type === 'mine' ? 'mine' : null) : ack(null, 'move'); }
+  if (t && t.k === 'b' && (t.type === 'mine' || (t.type === 'siphon' && t.owner === me && t.done))) { if (w.length) G.order(w, { t: 'harvest', id: t.id, ret: false }, add); move(rest); mark(t.x, t.y, '255,220,120'); return w.length ? ack(w, t.type === 'mine' ? 'mine' : 'aether') : ack(null, 'move'); }
   if (t && t.type === 'vent' && w.length) { fail(`Build an ${bname('siphon', P().f)} on the vent first`); return; }
   if (t && t.k === 'b' && t.owner === me && w.length) {
     const c = w.filter(u => u.carry && t.done && (t.d.drop === 'all' || t.d.drop === RES[u.carry.r]));
@@ -170,7 +172,7 @@ function smart(wx, wy, add) { // right click
     const r = w.filter(u => !c.includes(u)), repair = r.length && (t.hp < t.mhp || !t.done);
     if (repair) G.order(r, { t: 'repair', id: t.id }, add); else move(r);
     move(rest); mark(t.x, t.y, '200,255,160');
-    return ack(repair ? r : c, !t.done ? 'build' : null);
+    return ack(repair ? r : c.length ? c : null, !t.done ? 'build' : repair ? 'mend' : c.length ? null : 'move');
   }
   if (tree && w.length) { G.order(w, { t: 'harvest', i }, add); move(rest); mark(wx, wy, '200,255,160'); return ack(w, 'wood'); }
   move(us); mark(wx, wy, '190,255,150'); ack(null, 'move');
@@ -182,7 +184,7 @@ function useMode(wx, wy, shift) {
   if (m.t === 'place') { const [bx, by] = placeAt(wx, wy); const w = us.filter(u => u.d.cls === 'worker'); if (!w.length) return setMode(null); if (!seenSite(m.b, bx, by)) return fail('Explore that ground first'); const bd = w.sort((a, b) => Math.hypot(a.x - wx, a.y - wy) - Math.hypot(b.x - wx, b.y - wy))[0]; if (!G.canPlace(m.b, bx, by, me, bd.id)) return fail(m.b === 'siphon' ? 'Must sit on an aether vent' : 'Cannot build there'); for (const u of w) G.order([u], { t: 'build', b: m.b, x: bx, y: by }, shift && u.order && ['build', 'construct'].includes(u.order.t)); ack(w, 'build'); return done(); }
   if (m.t === 'rally') { for (const b of mine()) b.rally = { x, y }; mark(wx, wy, '255,240,180'); return done(); }
   if (m.t === 'spell') { const S = SP[m.s]; if (S.tgt === 'ally' && (!t || t.owner !== me || t.k !== 'u')) return fail('Choose one of your troops'); const c = us.filter(u => u.d.spells && u.d.spells.includes(m.s) && u.mana >= S.mana && u !== t).sort((a, b) => Math.hypot(a.x - wx, a.y - wy) - Math.hypot(b.x - wx, b.y - wy))[0]; if (!c) { fail('Not enough mana'); return setMode(null); } G.order([c], S.tgt === 'ally' ? { t: 'cast', s: m.s, id: t.id } : { t: 'cast', s: m.s, x, y }); ack(); return done(); }
-  if (m.t === 'repair') { if (!t || t.k !== 'b' || t.owner !== me) return fail('Choose one of your structures'); const crew = us.filter(u => u.d.cls === 'worker'); G.order(crew, { t: 'repair', id: t.id }, shift); ack(t.done && t.hp >= t.mhp ? null : crew, !t.done ? 'build' : null); return setMode(null); }
+  if (m.t === 'repair') { if (!t || t.k !== 'b' || t.owner !== me) return fail('Choose one of your structures'); const crew = us.filter(u => u.d.cls === 'worker'); G.order(crew, { t: 'repair', id: t.id }, shift); ack(t.done && t.hp >= t.mhp ? null : crew, !t.done ? 'build' : t.hp < t.mhp ? 'mend' : null); return setMode(null); }
   if (m.t === 'gather') { setMode(null); return smart(wx, wy, shift); }
   if (m.t === 'amove' && t && t.owner !== me && t.owner >= 0) { G.order(us.filter(u => G.canHit(u, t)), { t: 'attack', id: t.id }, shift); mark(t.x, t.y, '255,90,60'); } else { G.order(us, { t: m.t, x, y }, shift); mark(wx, wy, m.t === 'amove' ? '255,90,60' : '190,255,150'); } ack(null, m.t === 'amove' ? 'attack' : 'move'); setMode(null);
 }
@@ -368,7 +370,7 @@ function shaken(dt) { if (!shakeOn() || paused) { shk = 0; return cam; } shk = M
 const SFX = { swing: 'swing', hit: 'hit', chop: 'chop', fell: 'fell', boom: 'boom', splat: 'splat', burst: 'splat', die: 'die', collapse: 'collapse', spell: 'spell', place: 'place' };
 function events() { for (const e of G.events) { const mineE = e.owner === me, i = (e.y / TILE | 0) * G.n + (e.x / TILE | 0), vis = View.isVis(i) || mineE; if (vis) { View.event(e); const [cx, cy] = [cam.x + W / 2 / cam.z, cam.y + H / 2 / cam.z], v = Math.max(0, 1 - Math.hypot(e.x - cx, e.y - cy) / 1000); shake(e, Math.min(1, v * 1.25)); if (SFX[e.type]) Snd.play(SFX[e.type], v); if (e.type === 'shot') Snd.play(e.kind === 'shell' || e.kind === 'bile' ? 'cannon' : e.kind === 'arc' ? 'arc' : 'shot', v); if (e.type === 'drop' && mineE) Snd.play('drop', v); if (e.type === 'income' && mineE) { View.fx.push({ txt: '+' + e.n, r: e.r || 0, x: e.x + 4, y: e.y - 66, t: 0, l: 1.7 }); Snd.play('drop', v * .5); } }
   if (e.type === 'defeat') { say(`${FACTIONS[G.players[e.owner].f].name} ${e.owner === me ? '(you) ' : ''}defeated`); } if (!mineE) continue;
-  if (e.type === 'msg') fail(e.text); if (e.type === 'alarm') { const [x1, y1] = toW(W, H); lastAlert = e; pings.push({ x: e.x, y: e.y, t: 0 }); if (e.x < cam.x || e.y < cam.y || e.x > x1 || e.y > y1) { say(e.b ? 'Your base is under attack' : 'Your forces are under attack', true); Snd.play('alarm'); } } if (e.type === 'built') { say(`${e.name} complete`); Snd.play('built'); } if (e.type === 'ready') { Snd.play('ready'); if (Snd.hasVoice(e.unit)) Snd.troop(e.unit, 'ready'); } if (e.type === 'research') { say(`${e.name} complete`); Snd.play('research'); } } G.events.length = 0; }
+  if (e.type === 'msg') fail(e.text); if (e.type === 'alarm') { const [x1, y1] = toW(W, H); lastAlert = e; pings.push({ x: e.x, y: e.y, t: 0 }); if (e.x < cam.x || e.y < cam.y || e.x > x1 || e.y > y1) { say(e.b ? 'Your base is under attack' : 'Your forces are under attack', true); Snd.play('alarm'); } } if (e.type === 'built') { say(`${e.name} complete`); Snd.play('built'); } if (e.type === 'ready') { Snd.play('ready'); if (Snd.hasVoice(e.unit, 'ready')) Snd.troop(e.unit, 'ready'); } if (e.type === 'research') { say(`${e.name} complete`); Snd.play('research'); } } G.events.length = 0; }
 
 // ---------- main loop
 function frame(now) {

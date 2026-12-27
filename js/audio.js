@@ -1,4 +1,4 @@
-// Both factions have recorded playlists. Wicker Concord also has recorded Harvester, Warrior and Knight voices. Other sounds are synthesised.
+// Both factions have recorded playlists and unit voices: Harvester, Warrior and Knight for Wicker Concord, Grubber for Gloamroot. Other sounds are synthesised.
 const Snd = (() => {
   let ac, out, mus, nb, on = true, musOn = true, last = {}, timer = 0, step = 0, next = 0, faction = null;
   const scale = [0, 1, 3, 5, 7, 8, 10], root = 130.8, R = Math.random;
@@ -9,11 +9,13 @@ const Snd = (() => {
   };
   const response = new Audio();
   response.volume = .83;
-  // Takes recorded for each moment by scripts/wick-voices.mjs.
+  // Takes recorded for each moment by scripts/wick-voices.mjs and scripts/gloam-voices.mjs.
   const troopLines = {
     warrior: { ready: 1, select: 3, move: 3, attack: 3, hold: 1 },
     knight: { ready: 1, select: 3, move: 3, attack: 3, hold: 1 },
+    grubber: { ready: 1, select: 3, move: 3, build: 2, wood: 2, mine: 2, aether: 2, mend: 2, attack: 3 },
   };
+  const harvesterTasks = new Set(['wood', 'build', 'mine']);
   let lastLine = '', greeting = false;
   // One voice at a time, but an order may cut short a unit answering its selection.
   const busy = () => !response.paused && !greeting;
@@ -21,25 +23,27 @@ const Snd = (() => {
     greeting = greets;
     response.src = `assets/voices/${clip}.mp3`;
     response.play().catch(err => {
-      if (err.name !== 'AbortError' && faction === 'wick') play(fallback);
+      if (err.name !== 'AbortError' && faction) play(fallback);
     });
   }
-  const hasVoice = type => type in troopLines;
+  const hasVoice = (type, moment) => !!(troopLines[type] && (!moment || troopLines[type][moment]));
   function troop(type, moment) {
-    if (!on || faction !== 'wick') return;
-    const greets = moment === 'select';
-    if (greets ? !response.paused : busy()) { if (greets) play('sel_wick'); return; }
-    const takes = Array.from({ length: troopLines[type][moment] }, (_, i) => `${type}/${moment}-${i + 1}`);
+    const count = troopLines[type]?.[moment];
+    if (!on || !faction || !count) return;
+    const greets = moment === 'select', fallback = (greets ? 'sel_' : 'ack_') + faction;
+    if (greets ? !response.paused : busy()) { if (greets) play(fallback); return; }
+    const takes = Array.from({ length: count }, (_, i) => `${type}/${moment}-${i + 1}`);
     const fresh = takes.filter(line => line !== lastLine), pool = fresh.length ? fresh : takes;
     lastLine = pool[Math.floor(R() * pool.length)];
-    speak(lastLine, greets ? 'sel_wick' : 'ack_wick', greets);
+    speak(lastLine, fallback, greets);
   }
   function harvester(task, workers) {
     if (!on || faction !== 'wick' || busy()) return;
     // Prefer the job-specific line, varying repeated orders without a chorus of voices.
     const speaker = workers[Math.floor(R() * workers.length)];
+    const job = harvesterTasks.has(task) ? task : null;
     const replies = ['ready', 'concord'].filter(line => line !== lastLine);
-    const line = task && task !== lastLine ? task : replies[Math.floor(R() * replies.length)];
+    const line = job && job !== lastLine ? job : replies[Math.floor(R() * replies.length)];
     lastLine = line;
     speak(`harvester/${speaker.female ? 'female' : 'male'}-${line}`, 'ack_wick');
   }
