@@ -100,7 +100,9 @@ const R3 = (() => {
       const t = no / nd; if (nd < 0) { if (t > t0) { t0 = t; ni = p; } } else if (t < t1) t1 = t;
       if (t0 > t1) return 1e9;
     }
-    if (!ni) return 1e9; if (wantN) N = ni; return t0;
+    if (!ni) return 1e9;
+    if (q.map) { const R = q.f.R, x = mx + dx * t0, y = my + dy * t0, z = mz + dz * t0; if (!q.map.at(q.mu + R[1] * x + R[4] * y + R[7] * z, q.mv + R[2] * x + R[5] * y + R[8] * z)) return 1e9; }
+    if (wantN) N = ni; return t0;
   }
   let lastQ = null; // neighbouring pixels are usually shaded by the same solid, so try it first
   function occluded(ps, ox, oy, oz, dx, dy, dz, cloth) { // cloth does not shadow itself: its folds are shaded by tone instead
@@ -112,6 +114,9 @@ const R3 = (() => {
     }
     return false;
   }
+
+  // Painted sheets: a flat box may carry `map`, a picture over its own y and z offset by mu, mv. Where the picture is
+  // empty the box is not there at all, so one panel can have a scalloped, torn outline (see the Duskmoth's wings).
 
   // Cloth: blend the normals given at a panel's corners (or a seam's ends) so many flat pieces shade as one sheet
   let tone = 1;
@@ -220,6 +225,7 @@ const R3 = (() => {
       const hx = ox + dx * t, hy = oy + dy * t, hz = oz + dz * t;
       if (q.sn) n = softNormal(q, hx, hy, hz, n);
       let c = col(q.c === 'T' ? team[0] : q.c === 'D' ? team[1] : q.c);
+      if (q.map) { const R = q.f.R, x = hx - q.x, y = hy - q.y, z = hz - q.z; c = q.map.color(q.mu + R[1] * x + R[4] * y + R[7] * z, q.mv + R[2] * x + R[5] * y + R[8] * z, team.map(col)); }
       let r = c[0], g = c[1], b = c[2];
       if (q.f && q.tx && q.tx !== 'm' && q.tx !== 'g') { const R = q.f.R, p = q.f.p, x = hx - p[0], y = hy - p[1], z = hz - p[2]; [r, g, b] = surface(q.tx, r, g, b, R[0] * x + R[3] * y + R[6] * z, R[1] * x + R[4] * y + R[7] * z, R[2] * x + R[5] * y + R[8] * z, [R[0] * n[0] + R[3] * n[1] + R[6] * n[2], R[1] * n[0] + R[4] * n[1] + R[7] * n[2], R[2] * n[0] + R[5] * n[1] + R[8] * n[2]]); }
       else if (q.tx && q.tx !== 'm' && q.tx !== 'g') [r, g, b] = surface(q.tx, r, g, b, hx, hy, hz, n);

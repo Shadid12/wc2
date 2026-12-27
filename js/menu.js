@@ -633,8 +633,8 @@ const MenuArt = (() => {
       },
       () => {
         kiteSprite = sculpt(m => M.kite(m, { act: 'walk', t: .2 }), { yaw: .57, box: [-49, -44, 35, 8], scale: 1.32, team: CONCORD_TEAM });
-        moths = [0, .16, .33, .5, .66, .83].map(t =>
-          sculpt(m => M.moth(m, { w: 0, a: -1, t }), { yaw: 2.55, box: [-30, -34, 30, 4], scale: 1.42, team: GLOAM_TEAM })
+        moths = Array.from({ length: 12 }, (_, i) => i / 12).map(t =>
+          sculpt(m => M.moth(m, { t }), { yaw: 1.95, box: [-46, -68, 46, 16], scale: 1.25, team: GLOAM_TEAM })
         );
 
         // --- Composite back-to-front ---
@@ -814,7 +814,7 @@ const MenuArt = (() => {
       }
       if (moths.length) {
         for (const [i, bxU, byV, sc, spd] of [[0, .815, .215, .90, 1], [1, .735, .165, .64, 1.25]]) {
-          const frame = still ? 1 : Math.floor((time * 7.5 * spd + i * 3) % moths.length);
+          const frame = still ? 1 : Math.floor((time * 5 * spd + i * 5) % moths.length);
           const sp = moths[frame];
           const mx = sx(bxU + Math.sin(time * .38 * spd + i * 2) * .020);
           const my = sy(byV + Math.sin(time * .72 * spd + i) * .014);
