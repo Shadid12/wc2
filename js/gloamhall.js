@@ -305,6 +305,6 @@ const GloamHall = (() => {
     return onCap(-6, -13 - R3.K * crown(tier), 26 + tier) ||
       (tier >= 2 && onCap(27, -92, 17)) || (tier >= 3 && onCap(-34, -85, 16));
   }
-  return { parts: () => parts, effects, hitCrown, FIRES: [], LANTERNS: [], height: t => 43 + R3.K * crown(t),
+  return { kit: { cap, standard, fronds, gallery, haze }, parts: () => parts, effects, hitCrown, FIRES: [], LANTERNS: [], height: t => 43 + R3.K * crown(t),
     box: [-78, -130, 134, 74], iconBox: [-100, -130, 100, 70] };
 })();

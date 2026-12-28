@@ -144,7 +144,7 @@ function pick(x, y) {
   for (const b of G.blds) {
     if (b.covered || !View.seesB(b, me) || !(b.vis || b.owner === me || b.seen)) continue;
     if (x >= b.tx * TILE && x < (b.tx + b.size) * TILE && y >= b.ty * TILE - 12 && y < (b.ty + b.size) * TILE) return b;
-    if (b.done && b.type === 'hall' && G.players[b.owner]?.f === 'gloam' && GloamHall.hitCrown(x - b.x, y - b.y, b.tier)) return b;
+    if (b.done && View.townFor(G.players[b.owner]?.f, b.type)?.hitCrown?.(x - b.x, y - b.y, b.tier)) return b;
   }
   return null;
 }

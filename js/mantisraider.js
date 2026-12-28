@@ -8,7 +8,7 @@ const MantisRaider = (() => {
   const wob = i => R3.hash3(i, 23, 4), times = (v, k) => v.map(q => q * k), mm = (A, B) => cols(...[0, 1, 2].map(i => mul(A, axis(B, i))));
   const stand = (z, front = [1, 0, 0]) => { z = norm(z); if (abs(dot(z, front)) > .96) front = [0, 0, 1]; const x = norm(add(front, z, -dot(front, z))); return cols(x, cross(z, x), z); };
 
-  const FRAMES = { i: 36, w: 22, k: 28, pre: 13, d: 30 }, IDLE_T = 4.8, STRIDE = 15, FALL_T = [1.7, 1.9], COMBO = [1, 0, 2, 1, 2], COMBO_B = [2, 0, 1], HIGH = 18;
+  const FRAMES = { i: 48, w: 22, k: 28, pre: 13, d: 30 }, IDLE_T = 6.6, STRIDE = 14, FALL_T = [1.7, 1.9], COMBO = [1, 0, 2, 1, 2], COMBO_B = [2, 0, 1], HIGH = 18;
 
   // ---------- poses. Mantis: bb thorax offset, bo [yaw, pitch (+ nose down), roll], ab abdomen [yaw, lift], nk neck [elevation, yaw],
   // hd head [yaw, pitch (+ down), roll], a0/a1 scythe arms right/left: how far each of the three parts points above level, and splay;
@@ -55,7 +55,7 @@ const MantisRaider = (() => {
   const LIMP = [-.7, .5, -1.9, .5];
   const FALLS = [
     // Its legs go in mid-stride: it ploughs in on its scythes, and the raider is pitched over its head and rolls out of the hat
-    { thud: .5, clang: .68, big: true, drop: [38, 18], pool: [4, 2], at: track(REST, [[0, {}],
+    { thud: .5, clang: .68, big: true, drop: [38, 18], spores: [40, 20], pool: [4, 2], at: track(REST, [[0, {}],
       [.1, { bb: [-1.6, 0, 1.4], bo: [.03, -.18, .05], ab: [.05, -.3], nk: [1.1, .1], hd: [.1, -.3, .2], ...arms(-.5, 1.1, -.2, .5), wg: .5, ant: [-.4, .2], tor: [.2, -.3, .08], face: [0, -.3, 0], r: [2, 9, 9], h: [0, .5, .8], l: [7, -5, 8], flow: [-.1, 0], hp: [1, 0, 41] }],
       [.26, { bb: [4, .4, -7], bo: [.05, .34, .1], ab: [.1, .34], nk: [.5, .14], hd: [.14, .1, .24], a0: [-.8, .7, -.6, .5], a1: [-1, .3, -.8, .5], f0: [6, 16, 0], f1: [5, -16, 0], f2: [-17, 15, 0], f3: [-16, -15, 0], wg: .9, ant: [.9, .1], off: .35, rp: [11, 1, 27], pel: [0, .7, 0], tor: [.1, .84, 0], face: [0, .3, 0], rr: [-1, 4, -6], rl: [0, -4, -5], r: [6, 7, 9], h: [.8, .4, .1], l: [8, -6, 8], free: .3, ap: [18, 10, 34], ah: [.8, .4, .2], lost: .4, hp: [16, -1, 41], hz: [.4, 0, .9], flow: [.6, 0] }],
       [.4, { bb: [8, .6, -11.4], bo: [.08, .3, .14], ab: [.14, .5], nk: [.06, .16], hd: [.3, -.1, .4], a0: [-.36, .3, -.7, .6], a1: [-.4, .16, -.7, .6], f0: [4, 19, 0], f1: [2, -19, 0], f2: [-19, 17, 1], f3: [-18, -17, 1], wg: .7, off: 1, rp: [29, 2, 22], pel: [0, 2.4, 0], tor: [.1, 2.5, 0], face: [0, .4, 0], rr: [-4, 3, 5], rl: [-3, -3, 6], r: [5, 6, 6], l: [6, -6, 5], free: 1, ap: [31, 13, 24], ah: [.6, .5, -.6], lost: 1, hp: [28, -6, 34], hz: [.9, -.2, -.1], flow: [.3, 0] }],
@@ -65,7 +65,7 @@ const MantisRaider = (() => {
       [.87, { nk: [-.1, .2], hd: [.5, .24, 1], f0: [7, 13, 4], f1: [6, -14, 2], f2: [-12, 12, 4], f3: [-12, -13, 2], a1: [-.7, .7, -2.1, .4], wg: .03, face: [.6, .1, .24] }],
       [1, { f0: [7, 12.4, 3.4], f1: [6, -13.4, 1.6], f2: [-12, 11.6, 3.4], f3: [-12, -12.4, 1.6], wg: 0 }]], true) },
     // Run through mid-rear, it topples over backward and ends as insects do, on its back with its legs drawn in
-    { thud: .56, clang: .52, big: true, drop: [-10, -30], pool: [-6, 3], at: track(REST, [[0, {}],
+    { thud: .56, clang: .52, big: true, drop: [-10, -30], spores: [-14, -36], pool: [-6, 3], at: track(REST, [[0, {}],
       [.1, { bb: [-2, 0, 1], bo: [0, -.2, .04], ab: [0, -.1], nk: [1.1, .1], hd: [0, -.4, .1], ...arms(-.2, .9, .2, .7), wg: .4, ant: [-.6, 0], tor: [.1, -.3, 0], face: [0, -.2, 0], r: [2, 9, 9], h: [-.1, .4, .9], l: [7, -4, 8], hp: [-1, 0, 41] }],
       [.25, { bb: [-5, -.4, 5], bo: [.05, -.86, .2], ab: [.05, .5], nk: [.7, .2], hd: [.1, -.5, .2], ...arms(.4, 1.3, .8, .9), f0: [10, 11, 15], f1: [8, -13, 12], f2: [-12, 14, 0], f3: [-11, -14, 0], wg: 1, ant: [.2, .3], st: [-1.4, 0, 0], pel: [0, -.7, 0], tor: [.2, -.8, 0], face: [0, .3, 0], r: [-1, 10, 9], h: [-.5, .6, .6], l: [4, -8, 9], ap: [-8, 10, 40], ah: [-.5, .6, .6], hp: [-12, -2, 46], hz: [-.7, 0, .6], lost: .5, flow: [-.3, 0] }],
       [.38, { bb: [-7, -.8, 4], bo: [.12, -1.3, 1], ab: [.06, .3], nk: [.4, .16], hd: [.1, -.3, .1], ...arms(.2, 1.2, .2, .8), f0: [6, 9, 28], f1: [2, -6, 30], f2: [-12, 14, 6], f3: [-13, -8, 9], knee: .2, wg: .9, off: 1, rp: [-14, -18, 21], pel: [-.4, -1.4, 0], tor: [-.4, -1.6, 0], face: [0, .3, 0], rr: [6, 3, 2], rl: [5, -3, 4], r: [2, 8, 8], l: [2, -8, 9], free: 1, ap: [-10, -22, 34], ah: [-.6, -.5, .2], lost: 1, hp: [-20, -8, 36], hz: [-.8, -.2, -.5] }],
@@ -77,34 +77,55 @@ const MantisRaider = (() => {
       [1, { ...arms(-1.4, .8, -2, .12), f0: [-1, -3, 13], f1: [0, 3.6, 14], f2: [-12, -3.4, 13], f3: [-11, 3.4, 14.4], face: [.6, .1, .2], wg: .34 }]], true) },
   ];
 
-  // Idle: rocks like a leaf in the wind, snaps its head round at a sound, then draws a scythe through its jaws to clean it
-  function idle(t) {
-    const o = copy(REST), s = sin(TAU * t), c = cos(TAU * t), rock = sin(TAU * 3 * t), late = sin(TAU * 3 * t - .8), look = bump(t, .06, .34) ** .4, tilt = bump(t, .16, .32) ** .5, wash = bump(t, .44, .84) ** .5, lick = sin(TAU * 7 * t) * wash;
-    o.bb = [.5 * late, .9 * rock * (1 - .6 * wash), -.3 + .25 * sin(TAU * 2 * t)]; o.bo = [.02 * s, -.04 - .03 * wash, .035 * rock * (1 - .5 * wash)]; o.ab = [.05 * s, -.04 + .035 * sin(TAU * 2 * t - .6)];
-    o.nk = [.8 + .08 * look - .04 * wash, .1 * look - .05 * rock]; o.hd = [.62 * look - .16 * wash, .2 - .1 * look + .34 * wash + .07 * lick, .3 * tilt - .16 * wash - .03 * rock];
-    o.a0 = mix4(FOLD, [-.7, 1.42 + .1 * lick, 2.5 + .3 * lick, -.12], wash); o.a1 = [-1.3 + .03 * rock, .42 + .05 * late, -1.25 + .06 * late, .16];
-    o.f1 = [10, -13.4, 2 * bump(t, .86, .97)]; o.ant = [.12 * sin(TAU * 2 * t) + .1 * wash, .24 * sin(TAU * 3 * t + 1)]; o.wg = .1 * bump(t, .34, .42);
-    o.tor = [.1 + .1 * s + .3 * look, .06 - .03 * rock, -.03 * rock]; o.face = [.24 * look - .5 * bump(t, .5, .8), .05 * wash, .04 * late]; o.r = [4.6, 7.4, 6.6 + .3 * late]; o.h = [.3 + .05 * c, .3 + .05 * late, .9]; o.l = [7.4, -2.6, 5.4 + .25 * rock]; o.flow = [.3 + .06 * late, .12 * s]; return o;
+  // Idle: sways like a leaf in the wind, then goes dead still and snaps its head round at a sound, first right, then left.
+  // Satisfied, it draws a scythe through its jaws while the raider pats its neck; last it shivers its wings and resettles its feet
+  const mix4 = (a, b, k) => a.map((q, i) => q + (b[i] - q) * k), ease = q => { q = clamp(q, 0, 1); return q * q * (3 - 2 * q); };
+  const hold = (t, a, b, up, down) => ease((t - a) / up) * (1 - ease((t - b + down) / down)); // rises from a, stays, is gone by b
+  function idleAt(t) {
+    const o = copy(REST), right = hold(t, .1, .27, .022, .03), left = hold(t, .255, .4, .03, .05), alert = max(right, left), wash = hold(t, .45, .74, .06, .055), lick = sin(TAU * 4 * (t - .5) / .19) * hold(t, .5, .69, .02, .02);
+    const shiver = hold(t, .77, .85, .02, .03), calm = 1 - .85 * alert, rock = sin(TAU * 2 * t) * calm, late = sin(TAU * 2 * t - .7) * calm, br = sin(TAU * 3 * t), lag = sin(TAU * 3 * t - .9), look = .66 * right - .58 * left, lift = (a, b) => 3.4 * bump(t, a, b), pat = hold(t, .52, .7, .04, .05), dab = abs(sin(TAU * 3 * (t - .54) / .13)) * hold(t, .54, .67, .01, .01);
+    o.bb = [.5 * late + .7 * alert - .5 * wash, 1.15 * rock, -.3 + .42 * br - .5 * wash + .5 * alert]; o.bo = [.03 * look, -.04 - .05 * alert + .03 * wash, .05 * rock]; o.ab = [-.06 * late - .05 * look, -.05 + .05 * lag + .05 * shiver];
+    o.nk = [.8 + .1 * alert - .05 * wash, .16 * look - .04 * rock]; o.hd = [look - .2 * wash, .2 - .12 * alert + .3 * wash + .08 * lick, .3 * right - .26 * left - .16 * wash - .05 * rock];
+    o.a0 = mix4(add4(FOLD, [.03 * lag, .06 * late + .14 * alert, .08 * late, 0]), [-.7, 1.42 + .1 * lick, 2.5 + .34 * lick, -.12], wash); o.a1 = add4(FOLD, [.03 * br, .06 * lag + .1 * alert, .08 * lag - .2 * wash, 0]);
+    o.f1 = [10, -13.4, lift(.86, .93)]; o.f2 = [-15.5, 14, lift(.91, .98)]; o.ant = [.1 * lag + .1 * wash - .22 * alert, .16 * sin(TAU * 3 * t + 1) * calm + .12 * look]; o.wg = .11 * shiver; o.buzz = 0;
+    o.st = [0, 0, .12 * lag + .5 * alert]; o.pel = [.1 * look, .02 + .08 * pat, -.03 * rock]; o.tor = [.1 + .45 * look - .2 * pat, .06 - .03 * br - .05 * alert + .3 * pat, -.04 * rock]; o.face = [.35 * look, .22 * pat, .04 * late + .06 * look];
+    o.r = [4.6 + .5 * alert, 7.4, 6.6 + .3 * lag + .9 * alert]; o.h = [.3 + .04 * late + .16 * alert, .3 + .05 * rock, .9]; o.l = [7.4 + 1.9 * pat, -2.6 + .6 * pat, 5.4 + .2 * lag - 1.3 * pat - .7 * dab]; o.flow = [.3 + .05 * late, .1 * sin(TAU * 2 * t - 1)];
+    o.sway = [.07 * late, .16 * sin(TAU * 2 * t - 1.3)]; return o;
   }
-  const mix4 = (a, b, k) => a.map((q, i) => q + (b[i] - q) * k);
-  // Run: diagonal pairs of stilt legs. Over a cycle the ground passes by 4 * STRIDE, so each planted foot travels with it.
-  // The head stays almost still, as a mantis holds it, while the body bounds beneath
-  const DUTY = .4, SWEEP = STRIDE * 2 * DUTY, BEATS = [0, .5, .56, .06], HOME = [[9.5, 12.6], [9.5, -12.6], [-12.5, 13.4], [-12.5, -13.4]];
+  const add4 = (a, b) => a.map((q, i) => q + b[i]);
+  // Idle frames are placed by distance moved as well as by time, so the quick turns of the head get as many as they need
+  // and few are spent on stillness. CLOCK[n] is the moment frame n shows.
+  let clock = null; const CLOCK = () => {
+    if (clock) return clock; const N = 330, run = [0]; let was = null;
+    for (let i = 0; i <= N; i++) { const S = solve(pose0(idleAt(i / N % 1), i / N)), tips = [S.h, add(S.h, axis(S.hR, 0), 6), add(S.h, axis(S.hR, 2), 12), ...S.arms.flatMap(A => [A.j2, A.j3]), S.b, add(S.a, axis(S.aR, 0), -26), lanceTip(S), S.man.n, S.man.arms[1].hand, ...S.legs.map(L => L.foot)]; if (was) run.push(run[i - 1] + .16 + max(...tips.map((q, k) => len(sub(q, was[k])))) ** .7); was = tips; }
+    clock = []; for (let n = 0, i = 0; n < FRAMES.i; n++) { const d = run[N] * n / FRAMES.i; while (run[i + 1] < d) i++; clock.push((i + (d - run[i]) / (run[i + 1] - run[i])) / N); } return clock;
+  };
+  const idleFrame = q => { const K = CLOCK(); let n = K.length - 1; while (n && K[n] > q) n--; return n; };
+
+  // Run: a bounding trot on diagonal pairs of stilt legs, with a moment in the air after each. Over a cycle the ground passes
+  // by 4 * STRIDE, and each planted foot travels with it. The body sinks over the planted pair, is thrown up as they push off
+  // and lands nose first; the neck gives the other way, so the head glides level as a mantis holds it
+  const DUTY = .34, SWEEP = STRIDE * 2 * DUTY, BEATS = [0, .5, .55, .05], HOME = [[11.5, 13.2], [11.5, -13.2], [-14.5, 14], [-14.5, -14]];
   function run(t) {
-    const o = copy(REST), a = TAU * 2 * t, c = cos(TAU * t);
+    const o = copy(REST), a = TAU * 2 * t, wave = (peak, w = a) => cos(w - TAU * 2 * peak), side = sin(TAU * t + .35);
     BEATS.forEach((b, i) => {
       const p = ((t - b) % 1 + 1) % 1, [hx, hy] = HOME[i]; if (p < DUTY) { o['f' + i] = [hx + SWEEP * (1 - 2 * p / DUTY), hy, 0]; return; }
-      const q = (p - DUTY) / (1 - DUTY), q2 = q * q, q3 = q2 * q, v = -STRIDE * 4 * (1 - DUTY) * .5; o['f' + i] = [hx + (2 * q3 - 3 * q2 + 1) * -SWEEP + (q3 - 2 * q2 + q) * v + (3 * q2 - 2 * q3) * SWEEP + (q3 - q2) * v, hy * (1 + .12 * sin(PI * q)), 9 * sin(PI * q ** .85) ** 1.1];
+      // Snatched up behind, carried through high and folded, then stretched out to meet the ground already moving back
+      const q = (p - DUTY) / (1 - DUTY), q2 = q * q, q3 = q2 * q, v = -STRIDE * 4 * (1 - DUTY) * .5; o['f' + i] = [hx + (2 * q3 - 3 * q2 + 1) * -SWEEP + (q3 - 2 * q2 + q) * v + (3 * q2 - 2 * q3) * SWEEP + (q3 - q2) * v, hy * (1 + .1 * sin(PI * q)), (i < 2 ? 9.5 : 8) * sin(PI * q ** .8) ** 1.2];
     });
-    const up = -cos(a - 1), lag = -cos(a - 1.9), rock = sin(a - .8);
-    o.bb = [.5 * rock, .5 * c, -1.6 + 1.6 * up]; o.bo = [.03 * c, .05 + .05 * rock, .05 * c]; o.ab = [-.05 * c, -.1 + .1 * lag]; o.nk = [.6 - .06 * up, -.03 * c]; o.hd = [0, .16 + .02 * up, -.04 * c];
-    o.a0 = [-1.12 + .1 * lag, .56 + .12 * lag, -1.1 + .16 * lag, .12]; o.a1 = [-1.12 + .1 * lag, .5 + .12 * lag, -1.1 + .16 * lag, .12]; o.ant = [.95 + .14 * lag, .06 * c]; o.wg = .07 + .05 * up;
-    o.st = [.4, 0, .7 - .6 * up]; o.pel = [0, .26, 0]; o.tor = [.24, .5 + .06 * rock, 0]; o.face = [-.16, -.3, 0]; o.r = [3.6, 7.4, 5.6 + .4 * lag]; o.h = [.95, .05, .26 + .06 * lag]; o.l = [8, -2, 4 + .3 * lag]; o.flow = [1.05 + .14 * sin(a - 2), .16 * sin(TAU * t - 1)]; return o;
+    const up = wave(.45), nose = wave(.02), lag = wave(.54), trail = wave(.6), dz = 1.9 * up, dp = .07 * nose;
+    o.bb = [.7 * wave(.36), -.6 * side, -1.5 + dz]; o.bo = [.035 * cos(TAU * t), .05 + dp, -.05 * side]; o.ab = [-.06 * cos(TAU * t - .8), -.06 + .13 * lag];
+    o.nk = [.6 - .062 * dz + .6 * dp, -.035 * cos(TAU * t)]; o.hd = [0, .14 - dp, .05 * side];
+    o.a0 = [-1.14 + .09 * lag, .56 + .15 * trail, -1.1 + .2 * trail, .12]; o.a1 = [-1.14 + .09 * wave(.57), .52 + .15 * wave(.63), -1.1 + .2 * wave(.63), .12]; o.ant = [.85 + .16 * trail, .06 * side]; o.wg = .018 + .018 * lag;
+    o.st = [.3, .25 * side, .95 - .72 * up]; o.pel = [0, .26 - .5 * dp, .03 * side]; o.tor = [.22, .48 - .07 * up - .4 * dp, .04 * side]; o.face = [-.14, -.28 + .05 * up, 0];
+    o.r = [3.6 + .3 * lag, 7.4, 5.6 - .5 * up + .5 * trail]; o.h = [.95, .05, .24 + .07 * trail]; o.l = [8 + .4 * up, -2, 4.1 - .5 * up]; o.flow = [1.05 + .2 * trail, .16 * sin(TAU * t - 1)];
+    o.sway = [.5 + .24 * trail, .14 * sin(TAU * t - .9)]; o.buzz = 0; return o;
   }
 
+  const pose0 = (o, t) => { o.phase = TAU * t; o.fade = 1; return o; };
   function pose(act, t = 0, n = 0) {
     let o; if (act === 'blow' || act === 'fall') { const Q = (act === 'blow' ? MOVES : FALLS)[n], w = Q.at(max(0, t - .06)); o = Q.at(t); const d = sub(o.bb, w.bb); o.sway = [clamp(d[0] * .12 + (act === 'fall' ? 0 : .1), -.6, .9), clamp((o.tor[0] - w.tor[0]) * .7, -.8, .8)]; o.dead = act === 'fall'; o.buzz = sin(t * 150) * .12; }
-    else { o = act === 'walk' ? run(t) : idle(t); o.sway = act === 'walk' ? [.5 + .16 * sin(TAU * 2 * t - 2), .1 * sin(TAU * t)] : [.06 * sin(TAU * 2 * t), .1 * sin(TAU * 3 * t - 1)]; o.buzz = 0; }
+    else if (act === 'walk') return pose0(run(t), t); else { const K = CLOCK(), n = (t % 1 + 1) % 1 * K.length, i = Math.floor(n + 1e-6), w = K[i] + max(0, n - i) * ((K[i + 1] ?? 1) - K[i]); return pose0(idleAt(w), w); }
     o.phase = TAU * t; o.fade = act === 'fall' ? 1 - clamp((t - .55) / .35, 0, 1) : 1; return o;
   }
 
@@ -120,7 +141,7 @@ const MantisRaider = (() => {
       const j1 = low(add(root, at(a[0]), COXA), 1.6), j2 = low(add(j1, at(a[1]), FEMUR), 1.4), j3 = low(add(j2, at(a[2]), TIBIA), .7); return { root, j1, j2, j3, spine: under(a[1]), tooth: under(a[2]), k };
     });
     S.legs = [o.f0, o.f1, o.f2, o.f3].map((f, i) => {
-      const k = i & 1 ? -1 : 1, mid = i < 2, root = on([mid ? 2.8 : -3.4, 3.2 * k, -2]), foot = [f[0], f[1], max(.5, f[2])], w = norm([f[0] - root[0], f[1] - root[1], 0]), aim = add(add(foot, w, -1.8), [0, 0, 2.6 * (o.knee < 0 ? -1 : 1)]);
+      const k = i & 1 ? -1 : 1, mid = i < 2, root = on([mid ? 2.8 : -3.4, 3.2 * k, -2]), foot = [f[0], f[1], max(.5, f[2])], w = norm([f[0] - root[0], f[1] - root[1], 0]), hang = o.knee < 0 ? 0 : clamp(f[2] / 7, 0, 1), aim = add(add(foot, w, -1.8 * (1 - hang)), [2.4 * hang, 0, 2.6 * (o.knee < 0 ? -1 : 1)]);
       const pole = add(add(times(axis(R, 2), 1), axis(R, 1), .55 * k), axis(R, 0), mid ? .1 : -.35), [knee, ankle] = reach(root, aim, 13, 17.5, o.knee < 0 ? add([0, 0, .5], axis(R, 1), k * -o.knee) : pole); return { root, knee: low(knee, 1.4), ankle: low(ankle, 1), foot: add(ankle, sub(foot, aim)), w, i };
     });
     // Raider
@@ -130,9 +151,10 @@ const MantisRaider = (() => {
     const Rz = euler(o.tor[0] * (1 - off) + o.bo[0]), place = q => low(add(W.p, off > .5 ? mul(W.cR, q) : mul(Rz, q)), 1);
     W.arms = [[o.r, 1], [o.l, -1]].map(([q, k]) => { const sh = add(W.c, mul(W.cR, [0, 3.7 * k, 6])), [elbow, hand] = reach(sh, place(q), 4.9, 5, add(mul(W.cR, [-.6, .8 * k, -.2]), [0, 0, -.4])); return { sh, elbow: low(elbow, 1.2), hand, k }; });
     const fr = clamp(o.free, 0, 1), h = norm(mix(norm(mul(Rz, o.h)), o.ah, fr)); S.lance = { p: mix(W.arms[0].hand, o.ap, fr), h };
-    const lost = clamp(o.lost, 0, 1); S.hat = { p: mix(add(W.n, mul(W.hR, [-.3, 0, 1.6])), o.hp, lost), R: lost ? stand(mix(axis(W.hR, 2), o.hz, lost)) : W.hR }; return S;
+    const lost = clamp(o.lost, 0, 1); tip = mm(W.hR, euler(0, -.3)); S.hat = { p: mix(add(W.n, mul(W.hR, [-.8, 0, 1.7])), o.hp, lost), R: lost ? stand(mix(axis(tip, 2), o.hz, lost)) : tip };
+    const hook = S.hook = on([-5.6, 5, 4.2]), hang = S.hang = norm([-.6 * o.sway[0], .15 - .5 * o.sway[1], -1]); S.lamp = add(hook, hang, 4.2); if (o.dead) S.lamp[2] = max(1.8, S.lamp[2]); return S;
   }
-  const lanceTip = S => add(S.lance.p, S.lance.h, 20), clawTip = (S, i) => S.arms[i].j3;
+  const lanceTip = S => add(S.lance.p, S.lance.h, 21), clawTip = (S, i) => S.arms[i].j3;
 
   // ---------- materials
   const C = {
@@ -141,8 +163,8 @@ const MantisRaider = (() => {
   };
   const OLIVE = rgb('#86a340'), LIME = rgb('#a9bb55'), DEEP = rgb('#557030'), EDGE = rgb('#cbb668'), INK = rgb('#2c3018'), GAUZE = rgb('#d6c98c'), RUST = rgb('#b06a34');
   // Pictures over (distance from hinge, across). The folded wing is a leaf; the hidden hind wing flashes owl eyes
-  const LEAF = picture([[-.5, 1.6], [5, 2.6], [12, 3.4], [19, 3.2], [24, 1.8], [27.6, -.8], [23.6, -2.6], [16, -3.6], [8, -3.4], [2, -2.4], [-.5, -1.4]], (u, v, d) => {
-    const k = speck(u, v); if (d < .3) return [INK]; if (d < .75) return [toned(EDGE, k)]; const mid = v - (.9 - .06 * u); if (abs(mid) < .28) return [toned(LIME, 1.15 * k)];
+  const LEAF = picture([[-.5, 2], [5, 2.9], [12, 3.1], [19, 3], [25, 2.7], [29.4, 2.2], [27, -.4], [22, -2.9], [15, -4.4], [8, -4.3], [2, -2.9], [-.5, -1.6]], (u, v, d) => {
+    const k = speck(u, v); if (d < .3) return [INK]; if (d < .75) return [toned(EDGE, k)]; const mid = v - (.5 + .03 * u); if (abs(mid) < .28) return [toned(LIME, 1.15 * k)];
     if (abs(mid + 1.75) < .55 && u > 4 && u < 22) return [[190 * k, 0, 0], 2]; if (abs((u * .8 + abs(mid) * 1.1) % 2.6 - 1.3) < .16) return [toned(DEEP, 1.1 * k)]; if (hypot(u - 15, (mid - 1.2) * 1.3) < .8) return [toned(EDGE, k)];
     return [toned(mix(OLIVE, LIME, .5 * bump(u, 3, 26)), k)];
   });
@@ -151,9 +173,11 @@ const MantisRaider = (() => {
     const a = Math.atan2(v - .5, u); if (abs((a * 7 + 40) % 1 - .5) < .07) return [toned(RUST, .9)]; return [toned(mix(GAUZE, RUST, bump(hypot(u, v), 3, 9) * .5), k)];
   });
   function sail(m, map, root, out, across, side) { // a flat picture hinged at root
-    const { v0, v1 } = map, L = 28.4, hw = L / 2, hh = (v1 - v0) / 2, vc = (v0 + v1) / 2, n = norm(cross(out, across)), nn = add(times(n, side), out, .08);
+    const { v0, v1 } = map, L = 30.4, hw = L / 2, hh = (v1 - v0) / 2, vc = (v0 + v1) / 2, n = norm(cross(out, across)), nn = add(times(n, side), out, .08);
     m.frame(cols(cross(out, across), out, across), add(add(root, out, hw - .6), across, vc)); m.box(0, 0, 0, .24, hw, hh, C.green); Object.assign(m.p[m.p.length - 1], { map, mu: hw - .6, mv: vc, sn: [nn, nn, nn, nn], tone: [1, 1, 1, 1], hw, hh });
   }
+
+  const HEAD = 1.24, grown = (m, k) => { const f = n => (...a) => m[n](...a.map(q => typeof q === 'number' ? q * k : q)); return { el: f('el'), cyl: f('cyl'), limb: f('limb') }; };
 
   // ---------- the mantis
   function mantis(m, o, S) {
@@ -163,8 +187,8 @@ const MantisRaider = (() => {
     for (const y of [1, -1]) m.cyl(-24.6, .9 * y, -.6, -28.6, 2.2 * y, 0, .55, .08, C.shin); m.cyl(-24.4, 0, -.8, -27.6, 0, -1.4, 1.1, .1, C.green2);
     const g = o.wg, buzz = g > .3 ? o.buzz : 0, w = q => mul(S.aR, norm(q));
     for (const y of [1, -1]) {
-      const a = .05 + 1.15 * g, e = .02 + .5 * g + buzz, out = w([-cos(a) * cos(e), y * sin(a) * cos(e), sin(e)]), tilt = .42 * (1 - g), across0 = w([-sin(a), -y * cos(a), 0]), up = w([0, 0, 1]), across = norm(add(add(times(across0, cos(tilt)), up, sin(tilt)), out, 0)), acr = norm(add(across, out, -dot(across, out)));
-      sail(m, LEAF, add(S.a, mul(S.aR, [2.4, 2.5 * y, 3.5])), out, acr, y);
+      const a = -.045 + 1.245 * g, e = .02 + .5 * g + buzz, out = w([-cos(a) * cos(e), y * sin(a) * cos(e), sin(e)]), tilt = .25 * (1 - g), across0 = w([-sin(a), -y * cos(a), 0]), up = w([0, 0, 1]), across = norm(add(add(times(across0, cos(tilt)), up, sin(tilt)), out, 0)), acr = norm(add(across, out, -dot(across, out)));
+      sail(m, LEAF, add(S.a, mul(S.aR, [2.4, 2.2 * y, y > 0 ? 4 : 3.6])), out, acr, y);
       if (g > .12) { const b = .1 + 1.0 * g, f = .3 * g - buzz, o2 = w([-cos(b) * cos(f), y * sin(b) * cos(f), sin(f)]), ac = w([sin(b), y * cos(b), 0]), a2 = norm(add(ac, o2, -dot(ac, o2))); sail(m, FAN, add(S.a, mul(S.aR, [.6, 2.2 * y, 2.6])), o2, times(a2, 1), y); }
     }
     // Neck under its long keeled shield
@@ -172,14 +196,14 @@ const MantisRaider = (() => {
     m.el(N * .52, 0, .8, N * .52, 2.7, 1.9, C.green, 'n'); m.el(N * .74, 0, .9, N * .26, 3.4, 1.9, C.green, 'n'); m.el(N * .74, 0, 1.4, N * .18, 2.2, 1.9, C.lime, 'n'); m.limb(.4, 0, 2.2, N * .94, 0, 2.6, .5, .4, C.lime);
     for (const y of [1, -1]) { m.limb(0, 2 * y, .8, N * .5, 2.7 * y, .8, .42, .42, C.rim); m.limb(N * .5, 2.7 * y, .8, N * .74, 3.5 * y, 1, .42, .42, C.rim); m.limb(N * .74, 3.5 * y, 1, N * .98, 1.8 * y, 1.2, .42, .36, C.rim); }
     for (const [x, y] of [[.5, 1], [.62, -.8], [.86, .4]]) m.el(N * x, y, 2.6, 1.1, .8, .6, C.moss, 'f');
-    head(m, o, S); for (const A of S.arms) scythe(m, A); for (const L of S.legs) leg(m, L);
+    head(m, o, S); for (const A of S.arms) { scythe(m, A); tarsus(m, A); } for (const L of S.legs) leg(m, L);
   }
   function head(m, o, S) {
-    m.frame(S.hR, S.h); m.el(0, 0, .6, 2.5, 3.7, 2.4, C.green, 'n'); m.cyl(.6, 0, .2, 2.5, 0, -4, 2.9, 1.25, C.green, 'n'); m.el(2.1, 0, -.6, 1.5, 1.7, 1.6, C.lime, 'n'); m.el(2.7, 0, -3.3, 1.2, 1.3, 1.1, C.belly, 'n'); for (const y of [1, -1]) {
+    m.frame(S.hR, S.h); m = grown(m, HEAD); m.el(0, 0, .6, 2.5, 3.7, 2.4, C.green, 'n'); m.cyl(.6, 0, .2, 2.5, 0, -4, 2.9, 1.25, C.green, 'n'); m.el(2.1, 0, -.6, 1.5, 1.7, 1.6, C.lime, 'n'); m.el(2.7, 0, -3.3, 1.2, 1.3, 1.1, C.belly, 'n'); for (const y of [1, -1]) {
       m.el(.8, 3.7 * y, .9, 1.75, 1.7, 2.45, C.eye2); m.el(1.05, 3.85 * y, .95, 1.8, 1.66, 2.3, C.eye, 'm'); m.el(2.6, 4 * y, .9, .42, .4, .6, C.ink); m.el(2.2, 3.4 * y, 2.2, .5, .45, .42, '#fbffd8', 'g');
       m.limb(2.6, 1 * y, -4, 3.3, .3 * y, -5.4, .5, .22, C.claw); m.limb(1.8, 1.3 * y, -3.6, 1.6, 1.9 * y, -5.6, .3, .2, C.rim); m.el(2.1, .8 * y, 2, .36, .36, .36, C.eye2);
       m.limb(1.2, 1.9 * y, -2.8, -1.6, 2.6 * y, -1.4, .34, .34, C.leather); // bridle
-      let p = [1.7, 1.2 * y, 2.3]; const lay = o.ant[0]; for (let i = 1; i <= 8; i++) { const k = i / 8, a = 1.25 - .5 * k + lay * (.55 + .75 * k), q = add(p, norm([cos(a), y * (.32 + .3 * k) + o.ant[1] * k * (y > 0 ? 1 : .6), sin(a)]), 2.35); m.limb(...p, ...q, .42 - .035 * i, .39 - .035 * i, i & 1 ? C.ant : C.claw2); p = q; }
+      let p = [1.7, 1.2 * y, 2.3]; const lay = o.ant[0]; for (let i = 1; i <= 8; i++) { const k = i / 8, a = 1.25 - .5 * k + lay * (.55 + .75 * k), q = add(p, norm([cos(a), y * (.42 + .34 * k) + o.ant[1] * k * (y > 0 ? 1 : .6), sin(a)]), 2.35); m.limb(...p, ...q, .42 - .035 * i, .39 - .035 * i, i & 1 ? C.ant : C.claw2); p = q; }
     }
     m.limb(1.2, -1.9, -2.8, 3, 0, -2.6, .34, .34, C.leather); m.limb(3, 0, -2.6, 1.2, 1.9, -2.8, .34, .34, C.leather);
   }
@@ -189,6 +213,9 @@ const MantisRaider = (() => {
     for (let i = 0; i < 6; i++) for (const e of [1, -1]) { const k = .16 + .13 * i, b = add(add(at(j1, j2, k), A.spine, 1.2), s, .8 * e); m.cyl(...b, ...add(add(b, A.spine, i & 1 ? 1.5 : 2.3), f, .7), .42, .05, C.claw); }
     const bend = add(at(j2, j3, .55), A.tooth, -.7), d = norm(sub(j3, bend)); m.limb(...j2, ...bend, 1.15, .95, C.green, 'n'); m.limb(...bend, ...at(bend, j3, .6), .95, .7, C.claw, 'n'); m.cyl(...at(bend, j3, .55), ...add(add(j3, d, 1.3), A.tooth, 1.2), .72, .05, C.claw2);
     for (let i = 0; i < 5; i++) { const k = i / 4, b = add(k < .5 ? at(j2, bend, .3 + k * 1.3) : at(bend, j3, k * 1.3 - .6), A.tooth, .6); m.cyl(...b, ...add(b, A.tooth, 1.5), .36, .05, C.claw2); }
+  }
+  function tarsus(m, A) { // the slim foot a mantis folds back beside its hook
+    const d = norm(sub(A.j3, A.j2)), a = add(mix(A.j2, A.j3, .72), A.tooth, -1), b = add(add(a, d, 4.4), A.tooth, -1.2), c = add(add(b, d, 2.6), A.tooth, .5); for (const q of [b, c]) q[2] = max(.5, q[2]); m.frame(); m.limb(...a, ...b, .42, .34, C.shin); m.limb(...b, ...c, .34, .2, C.foot);
   }
   function leg(m, L) {
     m.frame(); m.limb(...L.root, ...mix(L.root, L.knee, .25), 1.9, 1.5, C.green2, 'n'); m.limb(...mix(L.root, L.knee, .25), ...L.knee, 1.5, .85, C.leg, 'n'); m.el(...L.knee, 1.15, 1.15, 1.15, C.belly, 'n'); const h = mix(L.knee, L.ankle, .55); m.limb(...L.knee, ...h, .85, .7, C.leg, 'n'); m.limb(...h, ...L.ankle, .7, .55, C.shin, 'n');
@@ -203,10 +230,10 @@ const MantisRaider = (() => {
     for (const y of [1, -1]) { for (let i = 0; i < 4; i++) { const x = 2.6 - i * 2.7, sw = .1 * o.sway[1] * y; m.frame(mm(S.bR, cols([1, 0, 0], norm([0, .92 * y * y, .38 * -y]), norm([0, .38 * y - sw, .92]))), S.on([x, 3.9 * y, 2.6])); m.box(0, y * .1, -1.8, 1.42, .3, 2.6, i & 1 ? 'D' : 'T', 'n'); plateXZ(m, [[-1.35, -4.2], [1.35, -4.2], [0, -6.6]], .3, C.straw, 'n', y * .1); } }
     m.frame(S.bR, S.b); m.cyl(-7.6, -4, 4.8, -7.6, 4, 4.8, 1.75, 1.75, C.roll, 'n'); for (const y of [-2.4, 2.4]) m.cyl(-7.6, y - .35, 4.8, -7.6, y + .35, 4.8, 1.95, 1.95, C.leather); for (const y of [-4.05, 4.05]) m.cyl(-7.6, y - .06, 4.8, -7.6, y + .06, 4.8, 1, 1, C.leather2);
     // Lantern swinging from the cantle
-    const hook = S.on([-5.6, 5, 4.2]), d = norm([-.6 * o.sway[0], .15 - .5 * o.sway[1], -1]), p = add(hook, d, 4.2); if (o.dead) p[2] = max(1.8, p[2]); m.frame(); m.cyl(...hook, ...add(p, d, -2), .2, .2, C.leather); m.frame(stand(times(d, -1)), p); const lit = o.fade > .1;
+    const { hook, hang: d, lamp: p } = S; m.frame(); m.cyl(...hook, ...add(p, d, -2), .2, .2, C.leather); m.frame(stand(times(d, -1)), p); const lit = o.fade > .1;
     m.el(0, 0, 0, 1.35, 1.35, 1.65, lit ? C.amber : C.belly2, lit ? 'g' : 'n'); for (let i = 0; i < 4; i++) { const a = i * PI / 2 + .6; m.limb(.8 * cos(a), .8 * sin(a), 1.5, 1.5 * cos(a), 1.5 * sin(a), 0, .22, .22, C.leather2); m.limb(1.5 * cos(a), 1.5 * sin(a), 0, .8 * cos(a), .8 * sin(a), -1.5, .22, .22, C.leather2); } m.cyl(0, 0, 1.3, 0, 0, 2.1, 1.05, .4, C.leather2); m.cyl(0, 0, -1.3, 0, 0, -1.8, .95, .5, C.leather2);
     // Reins
-    m.frame(); const hand = o.off < .5 ? S.man.arms[1].hand : S.on([4, 0, 5]); for (const y of [1, -1]) { const bit = add(S.h, mul(S.hR, [-1.4, 2.6 * y, -1.6])), sag = add(add(mix(bit, hand, .5), axis(S.nR, 1), 2.6 * y), [0, 0, -1.6]); if (o.dead) sag[2] = max(.6, sag[2]); m.limb(...bit, ...sag, .24, .24, C.leather); m.limb(...sag, ...hand, .24, .24, C.leather); }
+    m.frame(); const hand = o.off < .5 ? S.man.arms[1].hand : S.on([4, 0, 5]); for (const y of [1, -1]) { const bit = add(S.h, mul(S.hR, [-1.4 * HEAD, 2.6 * HEAD * y, -1.6 * HEAD])), sag = add(add(mix(bit, hand, .5), axis(S.nR, 1), 2.6 * y), [0, 0, -1.6]); if (o.dead) sag[2] = max(.6, sag[2]); m.limb(...bit, ...sag, .24, .24, C.leather); m.limb(...sag, ...hand, .24, .24, C.leather); }
   }
 
   // ---------- the raider
@@ -226,9 +253,9 @@ const MantisRaider = (() => {
     m.el(-.7, 0, .7, 2.8, 3, 2.7, C.hair, 'f'); hat(m, S); lance(m, o, S);
   }
   function hat(m, S) {
-    m.frame(S.hat.R, S.hat.p); m.cyl(0, 0, -.5, 0, 0, .2, 5.9, 6.2, C.gill, 'i'); m.cyl(0, 0, 0, 0, 0, 1.3, 6.5, 5.3, C.hat, 'y'); m.cyl(0, 0, 1.2, 0, 0, 3.4, 5.3, 2.8, C.hat, 'y'); m.cyl(0, 0, 3.3, 0, 0, 5.4, 2.8, 1.35, C.hat2, 'y'); m.cyl(0, 0, 3.1, 0, 0, 3.8, 3.1, 2.6, 'T', 't');
-    for (let i = 0; i < 12; i++) { const a = i / 12 * TAU + .2, c = cos(a), s = sin(a); m.cyl(5.7 * c, 5.7 * s, .8, 6.9 * c, 6.9 * s, -.7 - .5 * wob(i), 1.25, .3, i & 1 ? C.hat2 : C.hat, 'y'); if (i % 4 === 1) { m.cyl(4 * c, 4 * s, 2, 4.9 * c, 4.9 * s, 2.8, .3, .8, C.gill); } }
-    m.cyl(0, 0, 5.1, 0, 0, 5.8, 1.35, 1.25, C.leather, 't'); for (let i = 0; i < 13; i++) { const a = i * 2.4, r = .25 * Math.sqrt(i); m.cyl(r * cos(a), r * sin(a), 5.6, 3 * r * cos(a), 3 * r * sin(a), 8.4 + 1.2 * wob(i + 9), .4, .1, i & 1 ? C.straw : C.hat, 'y'); }
+    m.frame(S.hat.R, S.hat.p); m = grown(m, .9); m.cyl(0, 0, -.6, 0, 0, .1, 5.9, 6.3, C.gill, 'i'); m.cyl(0, 0, -.2, 0, 0, 1.3, 6.7, 5.4, C.hat, 'y'); m.cyl(0, 0, 1.2, 0, 0, 3.6, 5.4, 3, C.hat, 'y'); m.cyl(0, 0, 3.5, 0, 0, 6.8, 3, 1.3, C.hat2, 'y'); m.cyl(0, 0, 3.3, 0, 0, 4.1, 3.3, 2.8, 'T', 't');
+    for (let i = 0; i < 16; i++) { const a = i / 16 * TAU + .2, c = cos(a), s = sin(a), r = 6.5 + .25 * wob(i); m.limb(5.4 * c, 5.4 * s, .9, r * c, r * s, -.35 - .4 * wob(i + 3), 1.15, .8, i % 3 ? C.hat : C.hat2, 'y'); if (i % 5 === 1) m.cyl(4.4 * c, 4.4 * s, 1.8, 5.3 * c, 5.3 * s, 2.5, .3, .85, C.gill); }
+    m.cyl(0, 0, 6.5, 0, 0, 7.3, 1.35, 1.25, C.leather, 't'); for (let i = 0; i < 13; i++) { const a = i * 2.4, r = .25 * Math.sqrt(i); m.cyl(r * cos(a), r * sin(a), 7, 3 * r * cos(a), 3 * r * sin(a), 10 + 1.4 * wob(i + 9), .4, .1, i & 1 ? C.straw : C.hat, 'y'); }
   }
   function cape(m, o, S) { // three ragged strips, hung link by link from the shoulders
     const W = S.man, back = mul(euler(o.tor[0] + o.bo[0]), [-1, 0, 0]), side = mul(euler(o.tor[0] + o.bo[0]), [0, 1, 0]), lie = o.off > .5 ? 1 : 0;
@@ -236,10 +263,10 @@ const MantisRaider = (() => {
   }
   function lance(m, o, S) {
     const { p, h } = S.lance; m.frame(stand(h), p); m.limb(0, 0, -9.5, .25, 0, 0, .5, .55, C.wood, 'o'); m.limb(.25, 0, 0, 0, 0, 11, .55, .6, C.wood, 'o'); for (const z of [-.8, 8.6, 9.8, 11]) m.cyl(0, 0, z - .4, 0, 0, z + .4, .85, .85, C.straw, 't');
-    const lit = o.fade > .1, tx = lit ? 'g' : 'm', c = lit ? C.amber : C.belly; m.cyl(0, 0, 11, 0, 0, 13.4, .7, 1.75, c, tx); m.cyl(0, 0, 13.4, 0, 0, 14.6, 1.75, 1.25, c, tx); m.cyl(0, 0, 14.6, 0, 0, 20.4, 1.35, .05, lit ? C.core : C.belly, tx); for (const a of [0, PI]) m.cyl(1 * cos(a), sin(a), 12.6, 2.4 * cos(a), 2.4 * sin(a), 14.6, .6, .06, c, tx);
+    const lit = o.fade > .1, tx = lit ? 'g' : 'm', c = lit ? C.amber : C.belly; m.cyl(0, 0, 11, 0, 0, 13.4, .7, 1.75, c, tx); m.cyl(0, 0, 13.4, 0, 0, 14.6, 1.75, 1.25, c, tx); m.cyl(0, 0, 14.4, 0, 0, 16, 1.2, 1.65, c, tx); m.cyl(0, 0, 16, 0, 0, 21.4, 1.65, .05, lit ? C.core : C.belly, tx); for (const a of [0, PI]) m.cyl(1 * cos(a), sin(a), 12.6, 2.4 * cos(a), 2.4 * sin(a), 14.6, .6, .06, c, tx);
     m.frame(); const s = o.sway; for (const y of [-1, 1]) { let q = add(p, h, 9.6); for (let i = 0; i < 4; i++) { const n = add(q, norm([-.9 * s[0] - .2 * h[0], y * .3 - s[1] + .15 * sin(o.phase * 2 - i), -1]), 1.7); n[2] = max(.4, n[2]); m.limb(...q, ...n, .32, .28, y > 0 ? 'T' : C.straw); q = n; } }
   }
 
   M.strider = (m, p) => { const o = pose(p.act || 'idle', p.t, p.n), S = solve(o); mantis(m, o, S); tack(m, o, S); raider(m, o, S); m.frame(); };
-  return { FRAMES, IDLE_T, STRIDE, FALL_T, COMBO, COMBO_B, MOVES, FALLS, pose, solve, lanceTip, clawTip };
+  return { FRAMES, IDLE_T, STRIDE, FALL_T, COMBO, COMBO_B, MOVES, FALLS, SWEEP, BEATS, HOME, pose, solve, lanceTip, clawTip, idleFrame };
 })();
