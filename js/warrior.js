@@ -87,7 +87,7 @@ const Warrior = (() => {
   const LOOSE = { ...REST, free: 0, ap: [6, 9, 14], ah: [.8, .16, .56], av: [.56, 0, -.8], sp: [7, -9, 15], sf: [.88, -.4, .26], hang: 0 };
   const FALLS = [
     // Sinks to the knees, sways, then pitches onto the chest
-    { thud: .7, clang: .44, at: track(LOOSE, [[0, {}],
+    { thud: .7, clang: .44, pool: [11, 1], at: track(LOOSE, [[0, {}],
       [.08, { root: [-1.8, .4, -.6], pel: [.05, -.12, 0], tor: [.4, -.36, .12], hd: [.1, -.42, .1], r: [4, 11.4, 17], l: [4.4, -10.4, 18], ap: [4.4, 12, 17.4], cape: [-.1, .1] }],
       [.2, { root: [-1.6, .6, -2.4], pel: [.05, .02, .04], tor: [.24, .1, .1], hd: [.05, .34, .1], r: [4, 9.6, 12.6], l: [4.6, -9.6, 14], free: 1, ap: [6, 12.6, 13], ah: [.86, .3, .2], av: [.2, .1, -.96], sp: [6.4, -10, 13], cape: [.3, 0] }],
       [.34, { root: [-.6, .4, -5.8], pel: [0, .06, .02], tor: [.06, .32, -.02], hd: [0, .62, 0], fr: [-6, 4.4, .4, 1.2], fl: [-5.2, -4.2, .4, 1.2], r: [4, 8.4, 7.4], l: [4.2, -8.6, 8.4], ap: [6.6, 13.4, 3.4], ah: [.86, .48, -.16], av: [-.2, .1, -.9], sp: [6.6, -11, 7], sf: [.8, -.56, .3], cape: [.55, 0] }],
@@ -97,7 +97,7 @@ const Warrior = (() => {
       [.78, { root: [2.8, 0, -6.9], pel: [0, 1.42, 0], tor: [-.12, 1.48, -.04], hd: [-.5, 1.3, -.1], fr: [-7.6, 5, 1.5, 1.3], fl: [-6.8, -4.6, 1.1, 1.3], r: [14, 10.4, 2.6], l: [11.6, -11, 2.2], cape: [.32, .05] }],
       [.88, { root: [3, 0, -7.6], pel: [0, 1.52, 0], tor: [-.12, 1.6, -.04], hd: [-.7, 1.42, -.1], fr: [-7.8, 5.2, .5, 1.4], fl: [-6.8, -4.8, .5, 1.4], r: [14.4, 10.8, 1.6], l: [11.8, -11.4, 1.6], cape: [.02, .06] }], [1, {}]], true) },
     // Knocked off the feet: a stumble back, the axe flies loose, lands flat on the back with one knee up
-    { thud: .52, clang: .62, at: track(LOOSE, [[0, {}],
+    { thud: .52, clang: .62, pool: [-14, 1], at: track(LOOSE, [[0, {}],
       [.09, { root: [-2.6, .4, -.8], pel: [.1, -.2, 0], tor: [.44, -.5, .14], hd: [.1, .1, 0], r: [3, 12, 21], l: [4.4, -11, 20], ap: [3, 13, 21.4], ah: [.4, .4, .82], cape: [-.12, .1] }],
       [.22, { root: [-6.2, .4, -1.8], pel: [.1, -.34, .04], tor: [.3, -.66, .1], hd: [.1, -.2, 0], fr: [-8.6, 5, 0, 0], fl: [1.6, -4.6, 1.4, -.5], r: [-1, 13, 24], l: [3, -12.6, 22], free: 1, ap: [-3, 15, 25], ah: [-.5, .5, .7], av: [.7, 0, .5], sp: [4, -13, 21], sf: [.7, -.6, .4], cape: [.1, .05] }],
       [.38, { root: [-8, .2, -5], pel: [.05, -.94, .04], tor: [.14, -1.12, .06], hd: [.08, -.6, 0], fr: [-3.6, 5, 1.2, -.7], fl: [3.4, -4.8, 4.4, -.9], r: [-8, 14, 19], l: [-6, -13.4, 18], ap: [-9, 18, 20], ah: [-.9, .1, -.4], av: [-.4, .1, .9], sp: [-1, -16, 14], sf: [.3, -.7, .64], hang: .6, cape: [.4, 0] }],
@@ -204,6 +204,9 @@ const Warrior = (() => {
     for (const L of S.legs) { const q = add(mul(S.pR, [3.6, 3.1 * L.y, .2]), S.p), d = norm(add(norm(sub(L.knee, L.hip)), [.12, 0, 0])), w = norm(cross(d, axis(S.pR, 0))), sw = len(w) > .1 ? w : axis(S.pR, 1), n = norm(cross(sw, d)); m.frame(cols(n, sw, d.map(k => -k)), add(q, n, dot(n, axis(S.pR, 0)) > 0 ? .7 : -.7)); m.box(0, 0, -2.5, .55, 1.9, 2.9, 'T'); m.box(0, 0, -5, .7, 2, .45, C.brass, 'm'); }
     // trunk: mail under a shaped breastplate, baldric, gorget
     m.frame(S.cR, S.c); m.cyl(0, 0, -1, 0, 0, 5, 4.9, 5.7, C.mail, 'k'); m.el(-.2, 0, 5.4, 4.7, 6.5, 4.4, C.mail, 'k'); m.el(1.3, 0, 5.4, 4.4, 5.3, 3.9, C.plate, 'm'); m.el(1.7, 0, 2.3, 3.9, 4.5, 2.1, C.plate2, 'm'); m.hull(3, 0, 4.6, 6, [[1, 0, 0, 2.9], [-1, 0, 0, 1], [0, 1, 0, .5], [0, -1, 0, .5], [0, 0, 1, 3], [0, 0, -1, 3.4]], C.brass, 'm');
+    if (p.act === 'fall') { // blood wells from under the breastplate and runs down it, as it soaks a Harvester's vest
+      const wet = clamp((p.t - .03) / .5, 0, 1); if (wet > 0) { m.el(4.6, 1.9, 5.2, 1.5, .9 + 1.6 * wet, 1 + 1.8 * wet, '#8f1219'); m.el(4.5, 2.4, 3.3 - .8 * wet, 1.4, .8 + .2 * wet, .6 + 1.7 * wet, '#7a0d14'); }
+    }
     m.limb(4, -4.4, 7.6, 5, 3.9, 1.6, .7, .7, C.leather); m.cyl(.3, 0, 8.2, .5, 0, 10, 4.1, 3, C.plate2, 'm'); m.cyl(.3, 0, 8, .3, 0, 8.6, 4.4, 4.3, C.brass, 'm');
     m.el(-2, 0, 8.1, 3.5, 6.6, 1.9, C.fur, 'f'); for (const y of [-6, -4, -2, 0, 2, 4, 6]) m.cyl(-3, y * .95, 8.3, -5.4 + Math.abs(y) * .16, y * 1.08, 5.6 - (y & 2) * .4, 1.7, .25, C.fur, 'f');
     // arms: layered pauldron riding the upper arm, bare bicep, fur-cuffed bracer, gloved fist

@@ -368,6 +368,12 @@ const View = (() => {
     puff(x, y, 18, 6, ['#c99a3c', '#e7c378'], 44, .5, 1.3);
     if (e.load !== undefined) puff(x - ca * 9, y - sa * 9, 20, 10, [['#ee923c', '#ffc56b'], ['#845232', '#f1c889'], ['#31beaf', '#80f6e5']][e.load], 48, .8, 2.4, 44, 110);
   }
+  // A Warrior bleeds as a Harvester does, and falls the way the blow was going; a few sparks jump from the mail
+  function warriorDies(e) {
+    const { x, y } = e, a = e.dir * Math.PI / 4, way = e.from ?? a + (Math.random() < .5 ? 0 : Math.PI), n = Math.cos(way - a) > 0 ? 0 : 1, color = G.players[e.owner].color, F = Warrior.FALLS[n], gr = grow(U[e.unit]), [f, s] = F.pool, ca = Math.cos(a), sa = Math.sin(a), co = { n, key: unitKey(e.unit, color, e.dir), type: e.unit, color, dir: e.dir, x, y, t: 0, life: LIE };
+    co.gore = wound(x, y, 17, way, [x + (f * ca - s * sa) * gr, y + (f * sa + s * ca) * gr], fallT(co) * F.thud); co.gore.r *= 1.4; corpses.push(co); // his bulk would hide a Harvester-sized pool
+    puff(x, y, 18, 5, ['#fff1c4', '#c99a3c'], 60, .3, 1.6);
+  }
   // A Barkhide bleeds amber sap and sheds bark and spores
   function barkhideDies(e) {
     const { x, y } = e, a = e.dir * Math.PI / 4, way = e.from ?? a + (Math.random() < .5 ? 0 : Math.PI), n = Math.cos(way - a) > 0 ? 0 : 1, color = G.players[e.owner].color, F = Barkhide.FALLS[n], gr = grow(U[e.unit]), [f, s] = F.pool, ca = Math.cos(a), sa = Math.sin(a), co = { n, key: unitKey(e.unit, color, e.dir), type: e.unit, color, dir: e.dir, x, y, t: 0, life: LIE };
@@ -411,7 +417,7 @@ const View = (() => {
       case 'fell': stumps.add(e.i); puff(x, y, 20, 16, THEMES[theme].leaf, 50, .8, 3); break;
       case 'boom': fx.push({ k: 'ring', x, y, t: 0, l: .35, r: 44, c: '255,214,140' }); puff(x, y, 8, 18, ['#ffb14a', '#ff7a2e', '#fff0b8'], 110, .4, 3.4, 60, 90); puff(x, y, 10, 10, ['#5a5452', '#3c3738'], 40, 1, 5, 34, -6); stains.push({ x, y, r: 22, c: '30,22,20', t: 0 }); break;
       case 'splat': case 'burst': fx.push({ k: 'ring', x, y, t: 0, l: .4, r: 56, c: '200,226,90' }); puff(x, y, 10, 24, ['#b4d43c', '#dcec7a', '#7d9a2c'], 110, .6, 3.4, 60, 100); stains.push({ x, y, r: 26, c: '92,112,30', t: 0 }); break;
-      case 'die': { if (!vis[(y / TILE | 0) * G.n + (x / TILE | 0)]) break; if (U[e.unit].tools) { harvesterDies(e); break; } if (e.unit === 'grubber') { grubberDies(e); break; } if (e.unit === 'barkhide') { barkhideDies(e); break; } if (e.unit === 'quillback') { quillbackDies(e); break; } if (e.unit === 'moth') { mothDies(e); break; } if (e.unit === 'strider') { striderDies(e); break; } if (U[e.unit].moves) { const n = Math.random() < .5 ? 1 : 0; corpses.push({ n, key: unitKey(e.unit, G.players[e.owner].color, e.dir), type: e.unit, color: G.players[e.owner].color, dir: e.dir, x, y, t: 0, life: LIE }); if (e.unit === 'giant') { puff(x, y, 36, 16, ['#ffb14a', '#ff7a2e', '#fff0b8'], 80, .7, 2.2, 70, 110); for (let i = 0; i < 9; i++) Fire.smoke(x, y, 34 + i * 2, 6, 2, i < 3 ? 1 : 0, 26, 16); break; }
+      case 'die': { if (!vis[(y / TILE | 0) * G.n + (x / TILE | 0)]) break; if (U[e.unit].tools) { harvesterDies(e); break; } if (e.unit === 'warrior') { warriorDies(e); break; } if (e.unit === 'grubber') { grubberDies(e); break; } if (e.unit === 'barkhide') { barkhideDies(e); break; } if (e.unit === 'quillback') { quillbackDies(e); break; } if (e.unit === 'moth') { mothDies(e); break; } if (e.unit === 'strider') { striderDies(e); break; } if (U[e.unit].moves) { const n = Math.random() < .5 ? 1 : 0; corpses.push({ n, key: unitKey(e.unit, G.players[e.owner].color, e.dir), type: e.unit, color: G.players[e.owner].color, dir: e.dir, x, y, t: 0, life: LIE }); if (e.unit === 'giant') { puff(x, y, 36, 16, ['#ffb14a', '#ff7a2e', '#fff0b8'], 80, .7, 2.2, 70, 110); for (let i = 0; i < 9; i++) Fire.smoke(x, y, 34 + i * 2, 6, 2, i < 3 ? 1 : 0, 26, 16); break; }
         if (e.unit === 'kite') {
           puff(x, y, 68, 16, ['#edffaf', '#a6f694', '#fff8ce'], 52, .64, 1.9, 24, 88);
           fx.push({ k: 'ring', x, y: y - 50, t: 0, l: .32, r: 22, c: '204,255,155' }); break;
