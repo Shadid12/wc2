@@ -45,7 +45,7 @@ const View = (() => {
   // Combos flow from one move into the next; against walls they favour heavy chops and cleaves
   const WF = { i: 30, w: 12, k: 16, d: 16 }, FALL_T = [1.3, 1.1], LIE = 7, b36 = n => n < 36 ? n.toString(36) : String.fromCharCode(29 + n), un36 = c => c >= 'A' && c <= 'Z' ? c.charCodeAt(0) - 29 : parseInt(c, 36);
   const COMBO = [0, 1, 2, 3, 1, 2, 0, 3, 0, 2], COMBO_B = [0, 0, 1, 0, 2];
-  const rigOf = type => type === 'kite' ? StormKite : type === 'swordsman' ? Swordsman : type === 'crossbowman' ? Crossbowman : type === 'knight' ? Knight : type === 'thumper' ? Thumper : type === 'giant' ? WickerGiant : type === 'weaver' ? BasketMage : type === 'tinker' ? HarvesterFall : type === 'barkhide' ? Barkhide : type === 'grubber' ? Grubber : type === 'quillback' ? Quillback : type === 'moth' ? Duskmoth : type === 'strider' ? MantisRaider : Warrior, fallT = co => (rigOf(co.type).FALL_T || FALL_T)[co.n], wfOf = type => rigOf(type).FRAMES || WF;
+  const rigOf = type => type === 'kite' ? StormKite : type === 'swordsman' ? Swordsman : type === 'crossbowman' ? Crossbowman : type === 'knight' ? Knight : type === 'thumper' ? Thumper : type === 'giant' ? WickerGiant : type === 'elder' ? Elderstump : type === 'weaver' ? BasketMage : type === 'tinker' ? HarvesterFall : type === 'barkhide' ? Barkhide : type === 'grubber' ? Grubber : type === 'quillback' ? Quillback : type === 'moth' ? Duskmoth : type === 'strider' ? MantisRaider : Warrior, fallT = co => (rigOf(co.type).FALL_T || FALL_T)[co.n], wfOf = type => rigOf(type).FRAMES || WF;
   const moveOf = u => { const R = rigOf(u.type), cb = R.COMBO_B || COMBO_B, c = R.COMBO || COMBO; if (u.spelled && R.CAST) return R.CAST; if (u.vsAir && R.COMBO_A) return R.COMBO_A[u.combo % R.COMBO_A.length]; return u.vsB ? cb[u.combo % cb.length] : c[u.combo % c.length]; };
   // The simulation frees a fighter soon after the blow lands. Spread the follow-through over the whole
   // cooldown instead, so the weapon is drawn back under its own weight rather than freezing between blows.
@@ -125,9 +125,13 @@ const View = (() => {
   function unitSprite(type, color, dir, frame, female = false) {
     const k = unitKey(type, color, dir, female) + frame; let s = sprites.get(k); if (s) return s; const d = U[type], g = grow(d), b = type === 'weaver' ? (frame[0] === 'd' ? [-56, -54, 62, 48] : [-38, -48, 52, 36]) : type === 'giant' ? (frame[0] === 'd' ? [-78, -90, 104, 88] : frame[0] === 'k' ? [-66, -98, 102, 72] : [-52, -72, 90, 56]) : big(d) ? [-50, -70, 78, 40] : type === 'knight' ? (frame[0] === 'd' ? [-72, -84, 92, 62] : [-52, -82, 84, 48]) : type === 'strider' ? (frame[0] === 'd' ? [-80, -90, 84, 80] : [-64, -86, 100, 62]) : d.cls === 'cav' ? [-46, -64, 70, 40] : type === 'swordsman' ? [-56, -64, 74, 50] : type === 'crossbowman' ? [-56, -56, 66, 52] : type === 'barkhide' ? (frame[0] === 'd' ? [-62, -66, 76, 62] : [-48, -56, 66, 48]) : type === 'quillback' ? (frame[0] === 'd' ? [-60, -58, 68, 54] : [-46, -60, 60, 44]) : type === 'grubber' ? (frame[0] === 'd' ? [-58, -58, 68, 54] : [-44, -54, 62, 42]) : d.moves ? [-46, -56, 64, 46] : d.tools && frame[0] === 'd' ? [-54, -56, 64, 48] : [-40, -52, 60, 38];
     const m = new R3.Model(), pose = M[type](m, { ...poseOf(frame, d, dir), female });
-    const box = type === 'kite' ? (frame[0] === 'd' ? [-62, -105, 62, 57] : [-50, -68, 50, 43]) : type === 'moth' ? (frame[0] === 'd' ? [-62, -112, 62, 56] : [-54, -74, 54, 50]) : b;
+    const box = type === 'elder' ? (frame[0] === 'd' ? [-64, -90, 92, 62] : [-54, -82, 86, 48]) : type === 'kite' ? (frame[0] === 'd' ? [-62, -105, 62, 57] : [-50, -68, 50, 43]) : type === 'moth' ? (frame[0] === 'd' ? [-62, -112, 62, 56] : [-54, -74, 54, 50]) : b;
     const yaw = dir * Math.PI / 4, c = R3.render(m, { yaw, box, scale: SS * g, team: TEAM_COLORS[color], shadow: !d.air, crop: true });
     s = { c: c.c, x: box[0] * g + c.px / SS, y: box[1] * g + c.py / SS, w: c.w / SS, h: c.h / SS };
+    if (type === 'elder' && pose.light > .1) {
+      const [x, y, z] = pose.crown;
+      s.crown = [(x * Math.cos(yaw) - y * Math.sin(yaw)) * g, (x * Math.sin(yaw) + y * Math.cos(yaw) - z * R3.K) * g, pose.light];
+    }
     if (d.air) {
       // Cache a low-resolution silhouette with each pose, so the wings and
       // streamers cast a moving shadow without tracing the model twice.
@@ -208,6 +212,7 @@ const View = (() => {
       o = id === 'weaver' ? { portrait: true, yaw: 1.2, box: [-14, -38, 14, -10] } : id === 'giant' ? { portrait: true, yaw: 1.2, box: [-24, -74, 24, -26] } : id === 'thumper' ? { portrait: true, yaw: 1.16, box: [-28, -43, 26, 11] } : U[id].tools ? { portrait: true, yaw: 1.19, box: [-9, -29, 11, -9] } : id === 'swordsman' ? { portrait: true, yaw: 1.02, box: [-15.5, -39, 13.5, -11.5] } : id === 'knight' ? { portrait: true, yaw: .72, box: [-21, -58, 27, -10] } : id === 'strider' ? { portrait: true, yaw: 1.25, box: [-15, -56, 29, -12] } : id === 'crossbowman' ? { portrait: true, yaw: 1.05, box: [-9.5, -34, 9.5, -15] } : id === 'barkhide' ? { portrait: true, yaw: 1.32, box: [-13, -37, 15, -9] } : id === 'quillback' ? { portrait: true, yaw: 1.02, box: [-13.5, -33.5, 11.5, -8.5] } : id === 'grubber' ? { portrait: true, yaw: 1.08, box: [-13.8, -33.8, 13.8, -6.2] } : U[id].moves ? { portrait: true, yaw: 1.12, box: [-12, -35, 14, -9] } : { yaw: .75, box: [-r + 1, y - r, r + 1, y + r] };
     } else { (BM.any[id] || BM[f][id])(m, tier); const h = B[id].size * 16 + 8, up = id === 'tower' ? 18 : id === 'hall' ? 30 : 14; o = { box: townFor(f, id)?.iconBox || [-h, -h - up, h + 2, h - up + 2] }; }
     if (id === 'moth') o = { portrait: true, yaw: 1.22, box: [-25, -57, 23, -9] };
+    if (id === 'elder') o = { portrait: true, yaw: 1.56, box: [-20, -57, 20, -17] };
     if (id === 'kite') o = { yaw: .99, box: [-39, -56, 37, 20] };
     o.scale = 88 / (o.box[2] - o.box[0]); o.team = TEAM_COLORS[color] || TEAM_COLORS[0]; o.shadow = false; o.canvas = true; const url = R3.render(m, o).toDataURL(); icons.set(k, url); return url;
   }
@@ -418,6 +423,11 @@ const View = (() => {
       case 'boom': fx.push({ k: 'ring', x, y, t: 0, l: .35, r: 44, c: '255,214,140' }); puff(x, y, 8, 18, ['#ffb14a', '#ff7a2e', '#fff0b8'], 110, .4, 3.4, 60, 90); puff(x, y, 10, 10, ['#5a5452', '#3c3738'], 40, 1, 5, 34, -6); stains.push({ x, y, r: 22, c: '30,22,20', t: 0 }); break;
       case 'splat': case 'burst': fx.push({ k: 'ring', x, y, t: 0, l: .4, r: 56, c: '200,226,90' }); puff(x, y, 10, 24, ['#b4d43c', '#dcec7a', '#7d9a2c'], 110, .6, 3.4, 60, 100); stains.push({ x, y, r: 26, c: '92,112,30', t: 0 }); break;
       case 'die': { if (!vis[(y / TILE | 0) * G.n + (x / TILE | 0)]) break; if (U[e.unit].tools) { harvesterDies(e); break; } if (e.unit === 'warrior') { warriorDies(e); break; } if (e.unit === 'grubber') { grubberDies(e); break; } if (e.unit === 'barkhide') { barkhideDies(e); break; } if (e.unit === 'quillback') { quillbackDies(e); break; } if (e.unit === 'moth') { mothDies(e); break; } if (e.unit === 'strider') { striderDies(e); break; } if (U[e.unit].moves) { const n = Math.random() < .5 ? 1 : 0; corpses.push({ n, key: unitKey(e.unit, G.players[e.owner].color, e.dir), type: e.unit, color: G.players[e.owner].color, dir: e.dir, x, y, t: 0, life: LIE }); if (e.unit === 'giant') { puff(x, y, 36, 16, ['#ffb14a', '#ff7a2e', '#fff0b8'], 80, .7, 2.2, 70, 110); for (let i = 0; i < 9; i++) Fire.smoke(x, y, 34 + i * 2, 6, 2, i < 3 ? 1 : 0, 26, 16); break; }
+        if (e.unit === 'elder') {
+          puff(x, y, 54, 20, EMBER, 44, 1.15, 1.55, 38, 20);
+          puff(x, y, 38, 10, ['#b98c51', '#6e872d', '#c1c855'], 58, .9, 2.1, 48, 130);
+          break;
+        }
         if (e.unit === 'kite') {
           puff(x, y, 68, 16, ['#edffaf', '#a6f694', '#fff8ce'], 52, .64, 1.9, 24, 88);
           fx.push({ k: 'ring', x, y: y - 50, t: 0, l: .32, r: 22, c: '204,255,155' }); break;
@@ -482,6 +492,7 @@ const View = (() => {
     }
     if (R === Quillback) return quillTrail(c, u, mv, ph, pr, g, x, y);
     if (R === WickerGiant) return malletTrail(c, u, mv, ph, pr, g);
+    if (R === Elderstump) return elderTrail(c, u, mv, ph, pr, g);
     if (R === Barkhide) return rootTrail(c, u, mv, ph, pr, g, a);
     if (R === MantisRaider) return mantisTrail(c, u, mv, ph, pr, g, a);
     const at = t => R.solve(R.pose('blow', t, mv)), Mv = R.MOVES[mv], bash = Mv.bash, thrust = Mv.thrust, heavy = Mv.heavy;
@@ -590,6 +601,38 @@ const View = (() => {
     if (f[0] !== 'w') { u.tread = undefined; return; } const now = un36(f[1]) / F.w;
     if (u.tread !== undefined && u.tread !== now) R.BEATS.forEach((b, i) => { if ((now - b + 1) % 1 < (now - u.tread + 1) % 1) { const [fx0, fy0] = flat([R.HOME[i][0] + R.SWEEP, R.HOME[i][1], 0]); puff(fx0, fy0, 1, 2, ['#8d7a5c', '#6d5a42', '#a8987a'], 22, .42, 1.8, 11, 14); } });
     u.tread = now;
+  }
+  // Paired scratches trace each striking claw. Only the two-fisted slam breaks the soil.
+  function elderTrail(c, u, mv, ph, pr, g) {
+    const R = Elderstump, { hands } = R.MOVES[mv], slam = hands.length === 2;
+    const at = t => R.solve(R.pose('blow', t, mv)).arms;
+    if (ph >= .5 && u.sparked !== u.combo) {
+      u.sparked = u.combo;
+      const arms = at(.5);
+      for (const i of hands) {
+        const [x, y, z] = arms[i].palm, ground = pr([x, y, 0]);
+        puff(...ground, z * g, 9, EMBER, 72, .53, 1.6, 48, 96);
+        puff(...ground, 2, slam ? 13 : 6, ['#997547', '#634628', '#b8bd5b'], 78, .56, 2.8, 30, 80);
+      }
+      if (slam) {
+        const [x, y] = pr([arms[0].palm[0], 0, 0]);
+        fx.push({ k: 'ring', x, y, t: 0, l: .41, r: 38, c: '255,207,103' });
+        stains.push({ x, y, r: 16, c: '48,36,20', t: 0 });
+      }
+    }
+    const end = Math.min(ph, slam ? .51 : .59), start = Math.max(.37, ph - .11);
+    if (end <= start) return;
+    const fade = (end - start) / .11;
+    let last;
+    for (let j = 0; j <= 10; j++) {
+      const t = j / 10, arms = at(start + (end - start) * t);
+      const points = hands.flatMap(i => R.knuckles(arms[i]).map(pr));
+      if (last) {
+        c.strokeStyle = `rgba(255,220,128,${fade * t * t * .68})`; c.lineWidth = .45 + t * 1.65;
+        c.beginPath(); points.forEach((p, i) => { c.moveTo(...last[i]); c.lineTo(...p); }); c.stroke();
+      }
+      last = points;
+    }
   }
   // The giant's mallet drags a broad smoky arc lit by its own embers, and shakes the ground where it lands
   function malletTrail(c, u, mv, ph, pr, g) {
@@ -823,9 +866,28 @@ const View = (() => {
       (d.air ? flyers : L).push({ s, x, y: y - Z, k: y, sh: u.shield > 0 ? rr : 0, arc: d.moves && !d.air && f[0] === 'k' && d.proj !== 'shell' ? u : null, giant: u.type === 'giant' ? [u, f] : null, strider: u.type === 'strider' ? [u, f] : null, kite: s.core, lamp: s.lamp });
       if (u.type === 'weaver') { weavers.push([u, x, y, f]); if (sel) { c.strokeStyle = 'rgba(205,240,120,.35)'; c.lineWidth = 1.2; c.setLineDash([5, 6]); c.beginPath(); c.arc(x, y, d.aura.r * TILE, 0, 7); c.stroke(); c.setLineDash([]); } }
       if (u.mendT > G.time && u.hp < u.mhp && Math.random() < .035) puff(x, y, 6, 1, ['#d6f07a', '#a9d24e', '#f3ffc8'], 12, 1, 1.3, 20, -4);
-      if (sel || S.hover === u.id || u.hp < u.mhp * .98) bars.push([u, x, y - Z - (u.type === 'kite' ? 63 : u.type === 'moth' ? 50 : u.type === 'thumper' ? 57 : u.type === 'giant' ? 68 : u.type === 'weaver' ? 38 : d.cls === 'heavy' || d.cls === 'cav' ? 46 : d.air ? 26 : d.cls === 'siege' ? 36 : 32), rr]); }
+      if (u.type === 'elder') {
+        const step = f[0] === 'w' ? Math.floor(un36(f[1]) / (Elderstump.FRAMES.w / 2)) : -1;
+        if (step >= 0 && u.tread >= 0 && u.tread !== step) {
+          const a = u.dir * Math.PI / 4, dx = Elderstump.STRIDE * grow(d), dy = (step ? -10 : 10) * grow(d);
+          puff(x + dx * Math.cos(a) - dy * Math.sin(a), y + dx * Math.sin(a) + dy * Math.cos(a), 1, 7, ['#b8a27a', '#8e744c', '#99a746'], 40, .5, 2.4, 14, 12);
+        }
+        u.tread = step;
+      }
+      if (sel || S.hover === u.id || u.hp < u.mhp * .98) bars.push([u, x, y - Z - (u.type === 'kite' ? 63 : u.type === 'moth' ? 50 : u.type === 'thumper' ? 57 : u.type === 'elder' ? 76 : u.type === 'giant' ? 68 : u.type === 'weaver' ? 38 : d.cls === 'heavy' || d.cls === 'cav' ? 46 : d.air ? 26 : d.cls === 'siege' ? 36 : 32), rr]); }
     putBlocks(L, (x, y) => x > x0 - 50 && x < x1 + 50 && y > y0 - 50 && y < y1 + 60 && (S.reveal || vis[Math.min(n * n - 1, (y / TILE | 0) * n + (x / TILE | 0))])); busy = made > 0; L.sort((a, b) => a.k - b.k);
-    const blit = o => { if (o.arc && o.arc.dir > 4) trail(c, o.arc, o.x, o.y); if (o.ruin) return Fire.ruin(c, o.ruin); const s = o.s; if (o.al !== undefined) { c.globalAlpha = Math.max(0, o.al); c.drawImage(s.c, o.x + s.x, o.y + s.y, s.w, s.h); c.globalAlpha = 1; return; } if (o.clip !== undefined && o.clip < 1) { if (o.grow) { const q = .3 + .7 * o.clip; c.drawImage(s.c, o.x + s.x * q, o.y + s.y * q + 10 * (1 - q), s.w * q, s.h * q); } else { const q = Math.max(.02, o.clip), h = s.c.height, top = Math.round(h * (1 - q)); c.drawImage(s.c, 0, top, s.c.width, h - top, o.x + s.x, o.y + s.y + top / SS, s.w, (h - top) / SS); } } else c.drawImage(s.c, o.x + s.x, o.y + s.y, s.w, s.h); if (o.arc && o.arc.dir <= 4) trail(c, o.arc, o.x, o.y); if (o.giant) giantLife(c, o.giant[0], o.x, o.y, o.giant[1]); if (o.strider) striderLife(c, o.strider[0], o.x, o.y, o.strider[1]); if (o.kite) kiteLight(c, o.x, o.y, ...o.kite); if (o.lamp) mothLight(c, o.x, o.y, ...o.lamp); if (o.life) townLife(c, ...o.life); if (o.fire) Fire.building(c, s, o.x, o.y, o.fire.size, o.fire.id, 1 - o.fire.hp / (o.fire.mhp * BURN)); if (o.sh) { c.strokeStyle = 'rgba(160,232,255,.8)'; c.fillStyle = 'rgba(150,225,255,.16)'; c.lineWidth = 1.4; c.beginPath(); c.ellipse(o.x, o.y - 11, o.sh + 5, o.sh + 9, 0, 0, 7); c.fill(); c.stroke(); } }; for (const o of L) blit(o); for (const o of flyers.sort((a, b) => a.k - b.k)) blit(o); for (const w of weavers) drawWeave(c, ...w, time);
+    const blit = o => {
+      if (o.arc && o.arc.dir > 4) trail(c, o.arc, o.x, o.y);
+      if (o.ruin) return Fire.ruin(c, o.ruin);
+      const s = o.s;
+      if (o.al !== undefined) { c.globalAlpha = Math.max(0, o.al); c.drawImage(s.c, o.x + s.x, o.y + s.y, s.w, s.h); c.globalAlpha = 1; }
+      else if (o.clip !== undefined && o.clip < 1) { if (o.grow) { const q = .3 + .7 * o.clip; c.drawImage(s.c, o.x + s.x * q, o.y + s.y * q + 10 * (1 - q), s.w * q, s.h * q); } else { const q = Math.max(.02, o.clip), h = s.c.height, top = Math.round(h * (1 - q)); c.drawImage(s.c, 0, top, s.c.width, h - top, o.x + s.x, o.y + s.y + top / SS, s.w, (h - top) / SS); } } else c.drawImage(s.c, o.x + s.x, o.y + s.y, s.w, s.h);
+      if (s.crown) {
+        const [x, y, light] = s.crown;
+        Fire.lamp(c, o.x + x, o.y + y, 14 + light * 7, .39 * light, 7);
+      }
+      if (o.al !== undefined) return;
+      if (o.arc && o.arc.dir <= 4) trail(c, o.arc, o.x, o.y); if (o.giant) giantLife(c, o.giant[0], o.x, o.y, o.giant[1]); if (o.strider) striderLife(c, o.strider[0], o.x, o.y, o.strider[1]); if (o.kite) kiteLight(c, o.x, o.y, ...o.kite); if (o.lamp) mothLight(c, o.x, o.y, ...o.lamp); if (o.life) townLife(c, ...o.life); if (o.fire) Fire.building(c, s, o.x, o.y, o.fire.size, o.fire.id, 1 - o.fire.hp / (o.fire.mhp * BURN)); if (o.sh) { c.strokeStyle = 'rgba(160,232,255,.8)'; c.fillStyle = 'rgba(150,225,255,.16)'; c.lineWidth = 1.4; c.beginPath(); c.ellipse(o.x, o.y - 11, o.sh + 5, o.sh + 9, 0, 0, 7); c.fill(); c.stroke(); } }; for (const o of L) blit(o); for (const o of flyers.sort((a, b) => a.k - b.k)) blit(o); for (const w of weavers) drawWeave(c, ...w, time);
     for (const s of G.shots) { const f = Math.min(1, s.t / s.T), arc = s.splash ? Math.sin(f * 3.14) * Math.min(90, s.T * 60) : 0, mz = s.muz === undefined ? s.muz = muzzleOf(s) : s.muz, sy = s.y - (s.z0 + (s.tz - s.z0) * f) * .75 - arc, ang = Math.atan2(s.ty - s.sy - (s.tz - s.z0) * .75, s.tx - s.sx); if (!vis[Math.min(n * n - 1, (s.y / TILE | 0) * n + (s.x / TILE | 0))]) continue;
       if (s.kind === 'arc') { kiteStrike(c, s, mz, f); continue; }
       if (s.kind === 'dust') { drawDust(c, s, f, mz); continue; }

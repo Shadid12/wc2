@@ -615,7 +615,7 @@ const MenuArt = (() => {
         S.vent = sculpt(m => BM.any.vent(m), { yaw: .1, box: [-46, -24, 46, 18], scale: 1.45 });
       },
       () => { S.giant = sculpt(m => M.giant(m, { act: 'idle', t: .1 }), { yaw: 1, box: [-46, -76, 46, 24], scale: 1.45, team: CONCORD_TEAM }); },
-      () => { S.elder = sculpt(m => M.elder(m, { w: .24, a: -1, t: .2 }), { yaw: 2.62, box: [-34, -56, 34, 12], scale: 1.85, team: GLOAM_TEAM }); },
+      () => { S.elder = sculpt(m => M.elder(m, { act: 'idle', t: .2 }), { yaw: 2.15, box: [-42, -72, 42, 14], scale: 1.55, team: GLOAM_TEAM }); },
       () => {
         S.warrior = sculpt(m => M.warrior(m, { act: 'idle', t: .72, n: 0 }), { yaw: .58, box: [-26, -38, 26, 10], scale: 2.3, team: CONCORD_TEAM });
         if (M.swordsman) S.swordsman = sculpt(m => M.swordsman(m, { act: 'idle', t: .18, n: 0 }), { yaw: .46, box: [-26, -42, 26, 10], scale: 2.2, team: CONCORD_TEAM });
