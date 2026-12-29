@@ -27,7 +27,7 @@ const ThornDen = (() => {
     }
     for (const [x, y, z, r] of [[-14, -9, 49, 9], [13, -9, 43, 7.6], [15, -12, 54, 6.1], [-6, -1, 36, 5]]) {
       m.cyl(x * .6, y - 3, z - 11, x, y, z, 3, 2, wood, 'e');
-      cap(m, x, y, z, r, '#cd673b');
+      cap(m, x, y, z, r, 'T');
     }
     // Golden throat and flared gills above the torch rail.
     gallery(m, 0, -20, 68, 16);
@@ -45,9 +45,9 @@ const ThornDen = (() => {
       m.post(s * 9, -7, 68, 7, 1.1, 1.1, dark);
       m.post(s * 9, -7, 74, 3, 1.3, 2.3, bronze, 'm');
     }
-    cap(m, 0, -20, 93, 21, '#cf6138', .66, true);
+    cap(m, 0, -20, 93, 21, 'T', .66, true);
     for (const s of sides) {
-      m.cyl(10 * s, -20, 98, 12 * s, -20, 104, 2.9, 2.1, '#a1442c', 'n');
+      m.cyl(10 * s, -20, 98, 12 * s, -20, 104, 2.9, 2.1, 'D', 'n');
       for (const d of [-1, 0, 1]) m.cyl(12 * s + d, -19, 102, 13 * s + d * 2, -19, 106 - Math.abs(d), 1, .12, pale);
     }
     // Recessed door and a fanlight underneath a shelf fungus.
@@ -59,7 +59,7 @@ const ThornDen = (() => {
       m.box(0, 5.4, 10 + s * 5, 5.3, .4, .68, dark);
       m.post(1.6 * s, 5, 16, 6, .4, .4, dark);
     }
-    arch(m, 0, 5, 17, 6, 6, pale); cap(m, 0, 1, 26, 8.6, '#a24b2f');
+    arch(m, 0, 5, 17, 6, 6, pale); cap(m, 0, 1, 26, 8.6, 'T');
     m.el(2.8, 6, 10, 1, 1, 1, bronze, 'm');
     for (let i = 0; i < 3; i++) m.box(0, 6 + 2 * i, 2.7 - i, 6 + .6 * i, 1.2, .6, '#b29976', 'x');
   }
@@ -90,7 +90,7 @@ const ThornDen = (() => {
       const n = j === 1 ? 5 : 4, width = 36 / n;
       for (let i = 0; i < n; i++) {
         const seed = i + j * 7 + s * 30, u = (i - (n - 1) / 2) * width;
-        const col = ['#a45735', '#c27243', '#a64d2f', '#bf6435'][Math.floor(rnd(seed) * 4)];
+        const col = rnd(seed) < .3 ? 'D' : 'T';
         const curl = (u * s / 14) ** 3, w = 7 - 10 * j + rnd(seed + 1) * 1.6 - 1.4 * curl;
         const z = 2.5 + j * 1.5 + Math.max(0, curl) * 2, r = width * .53;
         m.box(u, w - 2, z, r - .3, 5.5, 1, col, 'n');
@@ -162,7 +162,7 @@ const ThornDen = (() => {
       m.post(x + i, 11, h, 5, 1.35, .06, steel, 'm');
       m.post(x + i, 11, h - 1.5, 1.5, .9, .9, 'T');
     }
-    for (const [r, col] of [[6, dark], [5, pale], [4, '#b94224'], [2.6, pale], [1.4, '#a6241b']]) {
+    for (const [r, col] of [[6, dark], [5, pale], [4, 'T'], [2.6, pale], [1.4, 'T']]) {
       m.cyl(-34, 23, 8, -34, 27 - r * .35, 9, r, r, col);
     }
     for (const x of [-37, -31]) m.post(x, 23, 0, 8, 1, 1, bark);
@@ -174,7 +174,7 @@ const ThornDen = (() => {
     }
     for (const [x, y] of [[42, 16], [21, 16], [10, 47], [-39, 37], [-22, 46], [44, 41]]) fronds(m, x, y, 0, 6);
     for (const [x, y, r] of [[15, 48, 3.6], [20, 49, 2.3], [-42, 39, 3], [-46, 37, 2.1]]) {
-      m.post(x, y, 0, r * 1.7, 1, .7, pale); cap(m, x, y, r * 1.7, r, '#e36937');
+      m.post(x, y, 0, r * 1.7, 1, .7, pale); cap(m, x, y, r * 1.7, r, 'T');
     }
     for (const p of lamps) lantern(m, ...p);
   }
@@ -213,8 +213,8 @@ const ThornDen = (() => {
     const tilt = .61 - p.lean * .08, c = cos(tilt), v = sin(tilt);
     m.frame([1, 0, 0, 0, c, -v, 0, v, c], at(p.lean, 0, 14.4));
     m.post(0, 0, 0, .65, 4.6, 4.7, '#ffcb82');
-    m.post(0, 0, .6, 2.7, 4.8, .95, '#da4b2d', 'n');
-    m.el(0, 0, 3.1, 1.35, 1.35, .7, '#ffa765');
+    m.post(0, 0, .6, 2.7, 4.8, .95, 'T', 'n');
+    m.el(0, 0, 3.1, 1.35, 1.35, .7, 'T');
     m.frame();
     const a = p.angle, shaft = d => at(p.reach + d * cos(a), s * (1.65 + d * .02), 9 + d * sin(a));
     m.limb(...at(p.lean, s * 2, 10.6), ...shaft(0), 1.1, .94, pale);

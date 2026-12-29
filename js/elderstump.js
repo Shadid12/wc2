@@ -124,7 +124,7 @@ const Elderstump = (() => {
   const knuckles = ({ palm, hand }) => sides.map(s => add(palm, mul(hand, [3, s * 3.6, -5])));
 
   const bark = '#92613e', ridge = '#b58456', dark = '#593923', heart = '#d6a26a', shade = '#321f19';
-  const moss = '#829537', leaf = '#b2bd4d', ivy = '#526530', cream = '#ffdfa0', rust = '#dd712d';
+  const moss = '#829537', leaf = '#b2bd4d', ivy = '#526530', cream = '#ffdfa0';
   const sides = [-1, 1];
   // A taper through a series of [x,y,z,radius] knots, with rounded bends.
   function root(m, knots, c = bark, tx = 'e') {
@@ -134,7 +134,7 @@ const Elderstump = (() => {
       if (i < knots.length - 1) m.el(u, v, w, s, s, s, c, tx);
     }
   }
-  function fungus(m, x, y, z, r, c = rust, h = 1) {
+  function fungus(m, x, y, z, r, c = 'T', h = 1) {
     const top = z + h * r;
     m.post(x, y, z, r * h, .32 * r, .22 * r, '#eed19a', 'n');
     m.post(x, y, top - .34 * r, .37 * r, .25 * r, r, cream, 'i');
@@ -169,7 +169,7 @@ const Elderstump = (() => {
     m.el(...knee, 5.6, 5.6, 5.6, bark, 'e');
     m.el(...add(knee, [2.2, 0, 3.6]), 4.6, 5, 2.5, moss, 'moss');
     m.el(...add(knee, [4.5, 0, .2]), 2, 3.4, 3.5, ridge, 'e');
-    if (side > 0) fungus(m, ...add(knee, [1, 2, 4.5]), 2.3, rust, .8);
+    if (side > 0) fungus(m, ...add(knee, [1, 2, 4.5]), 2.3, 'T', .8);
     m.frame(foot, ankle);
     m.el(0, 0, -1, 6.2, 5.8, 3.6, bark, 'e');
     for (const a of [-.92, -.32, .32, .92, 2.6, 3.7]) {
@@ -187,11 +187,12 @@ const Elderstump = (() => {
     root(m, [[1, -4 * s, 5, 1], [4, -6 * s, 1, .66], [4, -7 * s, -1, .11]], bark);
     m.el(1, -3.6 * s, 10, 3.9, 2.5, 4, moss, 'f');
     // Team-dyed ties among the roots
-    m.post(0, 0, 10, 2.6, 5.25, 5.36, 'T');
+    m.post(0, 0, 7.4, 5.2, 5.5, 5.6, 'T');
+    m.post(0, 0, 6.8, .72, 5.7, 5.7, '#d4ad6e', 't');
     m.post(0, 0, 12.5, .72, 5.7, 5.7, '#d4ad6e', 't');
     root(m, [[4.2, -2 * s, 5, .9], [5.7, 0, 10, .85], [4.8, 3 * s, 13, .5], [3.7, 5 * s, 15, .15]], ivy, 'n');
     m.frame();
-    fungus(m, ...add(elbow, [0, 4 * s, 1.4]), 2.6, s > 0 ? '#9c59bb' : '#48cfb2', 1.32);
+    fungus(m, ...add(elbow, [0, 4 * s, 1.4]), 2.6, 'T', 1.32);
     m.frame(hand, palm);
     m.el(0, 0, 0, 5, 5.6, 5.2, bark, 'e');
     const curl = o.curl;
@@ -201,8 +202,8 @@ const Elderstump = (() => {
         [.4 - 2.7 * curl, y * (1.42 - .43 * curl), -10 - d + 5 * curl, 1.03], [-2.6 - 2 * curl, y * 1.08, -11 - d + 7.6 * curl, .16]], i ? bark : ridge);
     }
     root(m, [[0, -3 * s, 1, 2.4], [-2, -6 * s, -2, 1.9], [-2.6, (-6 + 3 * curl) * s, -5, 1.26], [-1.6, (-4 + 2 * curl) * s, -7 + curl, .2]], ridge);
-    fungus(m, 3.2, s * 4.6, 1.3, 2.55, s > 0 ? '#bc75c7' : '#41d2bc', 1.65);
-    fungus(m, .2, s * 5.2, 1, 1.74, s > 0 ? '#8450aa' : '#56acb6', 1.23);
+    fungus(m, 3.2, s * 4.6, 1.3, 2.55, 'T', 1.65);
+    fungus(m, .2, s * 5.2, 1, 1.74, 'D', 1.23);
   }
 
   function trunk(m, o, S) {
@@ -217,14 +218,24 @@ const Elderstump = (() => {
     }
     for (const s of sides) {
       m.el(0, 14 * s, 16, 7.7, 7.4, 6, bark, 'e');
-      m.el(-1, 14 * s, 19.5, 7, 6.9, 3.6, moss, 'f');
+      // Broad caps on the shoulders carry the team colour from every side.
+      m.el(-1, 14.5 * s, 18.6, 9, 8.6, 3, moss, 'f');
+      m.el(-1, 14.5 * s, 20.1, 8.8, 8.4, 1.3, '#ffc576');
+      m.el(-1, 14.5 * s, 20.6, 8.5, 8.1, 4.1, 'T', 'c');
       root(m, [[5, 8 * s, 13, 2.6], [6, 14 * s, 15, 2.3], [1, 20 * s, 17, .63]], ridge);
       // Bare forked boughs flank the crown
       root(m, [[-4, 10 * s, 17, 2.9], [-5, 19 * s, 22, 1.65], [-4, 24 * s, 27, 1.1], [-5, 32 * s, 29, .12]]);
       root(m, [[-4, 24 * s, 27, .86], [-3, 25 * s, 30, .64], [-4, 27 * s, 33, .09]], ridge);
       m.cyl(-4, 28 * s, 28, -3, 30 * s, 31, .56, .06, bark);
     }
-    for (const [x, y, z, r] of [[3, 16, 20, 4.4], [5, 17, 16, 4.9], [3, 16, 13, 3.6], [3, -12, 8, 3.8], [1, -12, 5, 2.9], [-9, 6, 12, 4.2], [-10, 5, 9, 3.5]]) fungus(m, x, y, z, r, rust, .38);
+    for (const [x, y, z, r] of [[3, 16, 20, 4.4], [5, 17, 16, 4.9], [3, 16, 13, 3.6], [3, -12, 8, 3.8], [1, -12, 5, 2.9], [-9, 6, 12, 4.2], [-10, 5, 9, 3.5]]) fungus(m, x, y, z, r, 'T', .38);
+    // Dyed cloth hangs from a belt, front and back, and trails with the body.
+    m.post(0, 0, 1.4, 3.4, 11.6, 12.6, 'T');
+    m.post(0, 0, .8, .8, 11.9, 12.9, '#d4ad6e', 't');
+    for (const f of sides) for (let i = -2; i <= 2; i++) {
+      const y = i * 3.3, x = f * (12 - .22 * i * i), l = 13 - Math.abs(i) * 1.7, c = i & 1 ? 'D' : 'T';
+      root(m, [[x, y, 3, 1.75], [x + .4 * o.drag, y + .25 * o.sway, 2 - l * .5, 1.9], [x + .8 * o.drag, y + .5 * o.sway, 2 - l, 1.3]], c, '');
+    }
     // A brass lantern swings from the outer twig, with the pennant on the other side.
     const x = -4.6 + .48 * o.drag, y = -29 + .48 * o.sway;
     m.cyl(-4.6, -29, 28.4, x, y, 24, .28, .28, shade);
@@ -260,7 +271,7 @@ const Elderstump = (() => {
     m.post(x, 0, z - 4.5, 3.4, 1.8, 1.1, 'T', 'n');
     m.el(x, 0, z, 1.84, 2, 2, cream);
     for (const s of sides) m.el(x + 1.67, s * .79, z, .33, .33, .46, shade);
-    fungus(m, x - .4, 0, z - .36, 3.7, rust, .56);
+    fungus(m, x - .4, 0, z - .36, 3.7, 'T', .56);
   }
 
   function face(m, o, S) {
@@ -297,6 +308,8 @@ const Elderstump = (() => {
   function sporeCrown(m, o, S) {
     m.frame(S.H, S.neck);
     m.post(-1, 0, 2, 7, 11.4, 10.8, bark, 'e');
+    m.post(-1, 0, 3.2, 4.2, 12.7, 12.7, 'T');
+    for (const z of [2.7, 7.2]) m.post(-1, 0, z, .8, 13, 13, '#d4ad6e', 't');
     const f = o.light, live = f > .1;
     m.el(-1, 0, 8.7, 10.3, 10.3, 1.64, live ? '#e97113' : shade, live ? 'g' : '');
     if (live) {
