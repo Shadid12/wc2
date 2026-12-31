@@ -1,4 +1,4 @@
-// Both factions have recorded playlists and unit voices: Harvester, Warrior and Knight for Wicker Concord, Grubber for Gloamroot. Other sounds are synthesised.
+// Both factions have recorded playlists and unit voices: Harvester, Warrior and Knight for Wicker Concord, Grubber and Duskmoth for Gloamroot. Other sounds are synthesised.
 const Snd = (() => {
   let ac, out, mus, nb, on = true, musOn = true, last = {}, timer = 0, step = 0, next = 0, faction = null;
   const scale = [0, 1, 3, 5, 7, 8, 10], root = 130.8, R = Math.random;
@@ -14,6 +14,7 @@ const Snd = (() => {
     warrior: { ready: 1, select: 3, move: 3, attack: 3, hold: 1 },
     knight: { ready: 1, select: 3, move: 3, attack: 3, hold: 1 },
     grubber: { ready: 1, select: 3, move: 3, build: 2, wood: 2, mine: 2, aether: 2, mend: 2, attack: 3 },
+    moth: { ready: 1, select: 3, move: 3, attack: 3, hold: 1 },
   };
   const harvesterTasks = new Set(['wood', 'build', 'mine']);
   let lastLine = '', greeting = false;

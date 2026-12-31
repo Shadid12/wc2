@@ -33,6 +33,22 @@ const casts = {
       'attack-3': '[indignant] Off our moss, you bully!',
     },
   },
+  moth: {
+    voices: { '': 'hbB2qXyS2GMyyZIZyhAH' }, // Bella, a deep and haunting British voice from the shared library
+    lines: {
+      'ready-1': '[mysterious] Wings unfurled, lantern lit. Dusk rises.',
+      'select-1': '[hushed] Yes? The owl-eyes watch.',
+      'select-2': '[mysterious] What stirs beneath the gloam?',
+      'select-3': '[calm] Speak. My lantern burns low.',
+      'move-1': '[soft] On silent wings.',
+      'move-2': '[serene] Adrift upon the mire.',
+      'move-3': '[hushed] Over reed and root.',
+      'attack-1': '[cold] Shake the bitter dust!',
+      'attack-2': '[fierce] Burn beneath my wings!',
+      'attack-3': '[menacing] Ash and scale upon them!',
+      'hold-1': '[resolute] Still as twilight, watching.',
+    },
+  },
 };
 
 const client = new ElevenLabsClient();
